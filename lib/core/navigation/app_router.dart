@@ -69,7 +69,7 @@ class _MainShellState extends State<_MainShell> {
                 _NavItem(
                   icon: Icons.chat_bubble_outline_rounded,
                   activeIcon: Icons.chat_bubble_rounded,
-                  label: 'Sakeena',
+                  label: 'Imane',
                   isActive: _currentIndex == 0,
                   onTap: () => _navigate(0),
                 ),

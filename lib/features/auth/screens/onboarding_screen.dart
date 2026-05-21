@@ -17,8 +17,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   final List<_OnboardingPage> _pages = const [
     _OnboardingPage(
-      arabicTitle: 'سَكِينَة',
-      title: 'Bienvenue sur Sakeena',
+      arabicTitle: 'إيمان',
+      title: 'Bienvenue sur Imane',
       subtitle: 'Ton compagnon spirituel intelligent qui comprend ta langue, ton cœur et tes émotions.',
       emoji: '🌙',
       gradient: AppColors.sunriseGradient,
@@ -26,7 +26,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _OnboardingPage(
       arabicTitle: 'تَكَلَّمْ',
       title: 'Parle librement',
-      subtitle: 'En français, arabe, anglais ou même darija marocaine — Sakeena te comprend dans ta langue naturelle.',
+      subtitle: 'En français, arabe, anglais ou même darija marocaine — Imane te comprend dans ta langue naturelle.',
       emoji: '💬',
       gradient: AppColors.primaryGradient,
     ),

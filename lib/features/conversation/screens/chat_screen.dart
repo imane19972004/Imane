@@ -140,7 +140,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       title: Column(
         children: [
           Text(
-            'سَكِينَة',
+            'إيمان',
             style: AppTypography.arabicMedium.copyWith(
               color: AppColors.primary,
               fontSize: 20,

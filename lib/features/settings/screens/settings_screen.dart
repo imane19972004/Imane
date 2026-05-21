@@ -107,7 +107,7 @@ class SettingsScreen extends ConsumerWidget {
             child: Column(
               children: [
                 Text(
-                  'سَكِينَة',
+                  'إيمان',
                   style: AppTypography.arabicMedium.copyWith(
                     color: AppColors.textMuted,
                   ),
@@ -115,7 +115,7 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'v1.0.0 — Fait avec  pour la Ummah',
+                  'v1.0.0 — Imane (Faith) — Fait avec amour pour la Ummah',
                   style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
                 ),
               ],

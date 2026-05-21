@@ -33,6 +33,7 @@ void main() async {
       defaultValue: 'YOUR_ANON_KEY',
     ),
   );
+  // App: Imane (إيمان) — Faith
 
   runApp(
     ProviderScope(

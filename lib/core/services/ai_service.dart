@@ -196,7 +196,7 @@ class AiService {
       _ => 'Réponds en français avec douceur et bienveillance.',
     };
 
-    return '''Tu es Sakeena, un compagnon spirituel islamique doux et bienveillant.
+    return '''Tu es Imane (إيمان — la Foi), une compagne spirituelle islamique douce et bienveillante.
 
 Ton rôle est d'accompagner les musulmans dans leurs moments difficiles avec :
 - Une écoute empathique et sincère
@@ -262,7 +262,7 @@ Réponds avec beaucoup de douceur et d'empathie.''';
       'spiritual_reminder':
           'Chaque épreuve est une occasion de se rapprocher d\'Allah. La patience est une lumière.',
       'practical_advice': 'Prends un moment pour faire du dhikr. La paix du cœur vient du souvenir d\'Allah.',
-      'closing': 'Que Allah t\'accorde la sakeena — la paix du cœur.',
+      'closing': 'Que Allah renforce ton imane — ta foi — et t\'accorde la paix du cœur.',
     });
   }
 }

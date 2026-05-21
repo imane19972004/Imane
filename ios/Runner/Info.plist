@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Sakeena</string>
+	<string>Imane</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -44,7 +44,7 @@
 
 	<!-- Permissions -->
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Sakeena a besoin du microphone pour te permettre de parler directement à l'app.</string>
+	<string>Imane a besoin du microphone pour te permettre de parler directement à l'app.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Sakeena utilise la reconnaissance vocale pour comprendre tes messages parlés.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

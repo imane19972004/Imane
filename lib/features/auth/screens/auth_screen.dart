@@ -83,7 +83,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   const SizedBox(height: 32),
                   Center(
                     child: Text(
-                      'سَكِينَة',
+                      'إيمان',
                       style: AppTypography.arabicLarge.copyWith(
                         color: AppColors.primaryDark,
                         fontSize: 48,

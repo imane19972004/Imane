@@ -61,7 +61,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                   ),
                   child: const Center(
                     child: Text(
-                      'س',
+                      'إ',
                       style: TextStyle(
                         fontFamily: 'Amiri',
                         fontSize: 60,
@@ -82,7 +82,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
                 // App Name
                 Text(
-                  'سَكِينَة',
+                  'إيمان',
                   style: AppTypography.arabicLarge.copyWith(
                     color: AppColors.primaryDark,
                     fontSize: 40,
@@ -95,7 +95,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                 const SizedBox(height: 8),
 
                 Text(
-                  'Sakeena',
+                  'Imane',
                   style: AppTypography.headlineMedium.copyWith(
                     color: AppColors.primary,
                     letterSpacing: 4,

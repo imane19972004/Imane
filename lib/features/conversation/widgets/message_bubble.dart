@@ -42,7 +42,7 @@ class MessageBubble extends StatelessWidget {
                   ),
                   child: const Center(
                     child: Text(
-                      'س',
+                      'إ',
                       style: TextStyle(
                         fontFamily: 'Amiri',
                         fontSize: 16,
