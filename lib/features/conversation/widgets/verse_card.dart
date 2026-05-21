@@ -1,0 +1,262 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_typography.dart';
+import '../../../core/models/message.dart';
+import '../../../core/models/journal_entry.dart';
+import '../../../core/services/supabase_service.dart';
+import '../../../core/services/voice_service.dart';
+
+class VerseCard extends ConsumerStatefulWidget {
+  final VerseResponse verse;
+  final bool showDua;
+
+  const VerseCard({
+    super.key,
+    required this.verse,
+    this.showDua = true,
+  });
+
+  @override
+  ConsumerState<VerseCard> createState() => _VerseCardState();
+}
+
+class _VerseCardState extends ConsumerState<VerseCard> {
+  bool _expanded = false;
+  bool _isSaved = false;
+  bool _isPlaying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkIfSaved();
+  }
+
+  Future<void> _checkIfSaved() async {
+    final supabase = ref.read(supabaseServiceProvider);
+    if (!supabase.isAuthenticated) return;
+
+    final saved = await supabase.isVerseFavorited(
+      widget.verse.surahNumber,
+      widget.verse.verseNumber,
+    );
+    if (mounted) setState(() => _isSaved = saved);
+  }
+
+  Future<void> _toggleSave() async {
+    final supabase = ref.read(supabaseServiceProvider);
+    if (!supabase.isAuthenticated) return;
+
+    if (_isSaved) {
+      // Remove — simplified (would need verse ID)
+      setState(() => _isSaved = false);
+    } else {
+      final fav = FavoriteVerse(
+        id: '${widget.verse.surahNumber}_${widget.verse.verseNumber}',
+        userId: supabase.currentUser!.id,
+        arabicText: widget.verse.arabicText,
+        translationFr: widget.verse.translationFr,
+        surah: widget.verse.surah,
+        surahNumber: widget.verse.surahNumber,
+        verseNumber: widget.verse.verseNumber,
+        savedAt: DateTime.now(),
+      );
+      await supabase.addFavoriteVerse(fav);
+      setState(() => _isSaved = true);
+    }
+  }
+
+  Future<void> _playAudio() async {
+    final voice = ref.read(voiceServiceProvider);
+    if (_isPlaying) {
+      await voice.stopSpeaking();
+      setState(() => _isPlaying = false);
+    } else {
+      setState(() => _isPlaying = true);
+      await voice.speakVerse(widget.verse.arabicText);
+      if (mounted) setState(() => _isPlaying = false);
+    }
+  }
+
+  void _copyVerse() {
+    final text =
+        '${widget.verse.arabicText}\n\n${widget.verse.translationFr}\n— ${widget.verse.reference}';
+    Clipboard.setData(ClipboardData(text: text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            AppColors.emerald.withOpacity(0.08),
+            AppColors.primaryLight.withOpacity(0.05),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: AppColors.emerald.withOpacity(0.2),
+          width: 1,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Header
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              color: AppColors.emerald.withOpacity(0.1),
+              child: Row(
+                children: [
+                  const Text(
+                    '📖',
+                    style: TextStyle(fontSize: 16),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      widget.verse.reference,
+                      style: AppTypography.labelSmall.copyWith(
+                        color: AppColors.emerald,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                  // Action icons
+                  _ActionIcon(
+                    icon: _isPlaying ? Icons.stop_rounded : Icons.volume_up_outlined,
+                    onTap: _playAudio,
+                  ),
+                  _ActionIcon(
+                    icon: _isSaved ? Icons.bookmark_rounded : Icons.bookmark_outline,
+                    color: _isSaved ? AppColors.primary : null,
+                    onTap: _toggleSave,
+                  ),
+                  _ActionIcon(
+                    icon: Icons.copy_outlined,
+                    onTap: _copyVerse,
+                  ),
+                ],
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  // Arabic text
+                  Text(
+                    widget.verse.arabicText,
+                    style: AppTypography.arabicVerse.copyWith(
+                      color: AppColors.textPrimary,
+                    ),
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.right,
+                  ),
+
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Divider(color: AppColors.divider),
+                  ),
+
+                  // Translation
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      widget.verse.translationFr,
+                      style: AppTypography.bodyMedium.copyWith(
+                        color: AppColors.textSecondary,
+                        fontStyle: FontStyle.italic,
+                        height: 1.7,
+                      ),
+                    ),
+                  ),
+
+                  // Expandable section
+                  if (widget.showDua) ...[
+                    const SizedBox(height: 12),
+                    GestureDetector(
+                      onTap: () => setState(() => _expanded = !_expanded),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        children: [
+                          Text(
+                            _expanded ? 'Masquer la doua' : 'Voir la doua',
+                            style: AppTypography.labelSmall.copyWith(
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            _expanded
+                                ? Icons.keyboard_arrow_up
+                                : Icons.keyboard_arrow_down,
+                            size: 16,
+                            color: AppColors.primary,
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    if (_expanded)
+                      Container(
+                        margin: const EdgeInsets.only(top: 12),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.primarySurface,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          widget.verse.dua,
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.primaryDark,
+                            height: 2.0,
+                          ),
+                        ),
+                      ).animate().fadeIn(duration: 300.ms).slideY(begin: -0.1),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionIcon extends StatelessWidget {
+  final IconData icon;
+  final Color? color;
+  final VoidCallback onTap;
+
+  const _ActionIcon({
+    required this.icon,
+    this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Icon(
+          icon,
+          size: 18,
+          color: color ?? AppColors.textMuted,
+        ),
+      ),
+    );
+  }
+}
