@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/message.dart';
+import '../models/user_profile.dart';
 import 'quran_service.dart';
 
 // ─── Provider ──────────────────────────────────────────────────────────────
@@ -14,9 +15,10 @@ class AiService {
   final QuranService _quranService;
   final Dio _dio;
 
-  static const String _apiUrl = 'https://api.anthropic.com/v1/messages';
-  // Stocké dans flutter_secure_storage en production
-  static const String _apiKey = String.fromEnvironment('ANTHROPIC_API_KEY');
+  static const String _edgeFunctionUrl =
+      'https://cajztspepgxqavasgqbp.supabase.co/functions/v1/ai-chat';
+  static const String _supabaseAnonKey =
+      String.fromEnvironment('SUPABASE_ANON_KEY');
 
   AiService(this._quranService)
       : _dio = Dio(BaseOptions(
@@ -29,6 +31,7 @@ class AiService {
     required String userMessage,
     required String conversationId,
     List<SakeenaMessage> history = const [],
+    Gender gender = Gender.unspecified,
   }) async {
     // 1. Détecte la langue et l'émotion
     final detection = await _detectLanguageAndEmotion(userMessage);
@@ -46,6 +49,7 @@ class AiService {
       detection: detection,
       verseData: verseData,
       history: history,
+      gender: gender,
     );
 
     return AiResponse(
@@ -76,9 +80,20 @@ class AiService {
     final darijaWords = ['ana', 'nta', 'bghit', 'machi', 'walo', 'zwina', 'khwi', 'ach', 'fin', 'kifash', 'bzzaf'];
 
     if (arabicPattern.hasMatch(text)) {
-      // Vérifie si c'est du darija ou de l'arabe standard
-      final darijaMatch = darijaWords.any((w) => text.toLowerCase().contains(w));
-      return darijaMatch ? 'darija' : 'ar';
+      // Mots darija en script arabe
+      final darijaArabicWords = [
+        'كيفاش', 'واش', 'بزاف', 'دابا', 'صافي', 'مزيان', 'خويا', 'ختي',
+        'راني', 'راك', 'كاين', 'مكاينش', 'غادي', 'ديال', 'بغيت', 'مابغيتش',
+        'عرفتش', 'كنعرف', 'كنبغي', 'مخنوق', 'مخنوقة', 'باغي', 'باغية',
+        'فين', 'علاش', 'كيف', 'هاد', 'هادا', 'هادي', 'ماشي',
+      ];
+      final darijaArabicMatch = darijaArabicWords.any((w) => text.contains(w));
+      final darijaLatinMatch = darijaWords.any((w) => text.toLowerCase().contains(w));
+      // Détecte aussi le pattern ما...ش (négation marocaine)
+      final negationPattern = RegExp(r'ما\w+ش');
+      return (darijaArabicMatch || darijaLatinMatch || negationPattern.hasMatch(text))
+          ? 'darija'
+          : 'ar';
     }
 
     final lowerText = text.toLowerCase();
@@ -149,12 +164,9 @@ class AiService {
     required MessageDetection detection,
     required VerseResponse? verseData,
     required List<SakeenaMessage> history,
+    Gender gender = Gender.unspecified,
   }) async {
-    if (_apiKey.isEmpty) {
-      return _generateFallbackResponse(detection, verseData);
-    }
-
-    final systemPrompt = _buildSystemPrompt(detection.language);
+    final systemPrompt = _buildSystemPrompt(detection.language, gender);
     final userPrompt = _buildUserPrompt(userMessage, detection, verseData);
 
     final messages = [
@@ -167,62 +179,62 @@ class AiService {
 
     try {
       final response = await _dio.post(
-        _apiUrl,
+        _edgeFunctionUrl,
         options: Options(headers: {
-          'x-api-key': _apiKey,
-          'anthropic-version': '2023-06-01',
+          'Authorization': 'Bearer $_supabaseAnonKey',
           'content-type': 'application/json',
         }),
         data: jsonEncode({
-          'model': 'claude-opus-4-6',
-          'max_tokens': 1024,
-          'system': systemPrompt,
+          'systemPrompt': systemPrompt,
           'messages': messages,
         }),
       );
 
       final data = response.data;
-      return data['content'][0]['text'] as String;
+      return data['text'] as String;
     } catch (e) {
       return _generateFallbackResponse(detection, verseData);
     }
   }
 
-  String _buildSystemPrompt(String language) {
-    final langInstruction = switch (language) {
-      'ar' => 'Réponds en arabe classique doux et clair.',
-      'darija' => 'Réponds en darija marocaine (mélange arabe/français naturel du Maroc). Utilise un ton chaleureux et familier.',
-      'en' => 'Reply in English with warmth and care.',
-      _ => 'Réponds en français avec douceur et bienveillance.',
+  String _buildSystemPrompt(String language, [Gender gender = Gender.unspecified]) {
+    final genderNote = switch (gender) {
+      Gender.female => 'Tu parles à une femme — accorde au féminin (قوية، مزيانة، راك باغية...). Ne l\'appelle par aucun surnom.',
+      Gender.male => 'Tu parles à un homme — accorde au masculin (قوي، مزيان، راك باغي...). Ne l\'appelle par aucun surnom.',
+      Gender.unspecified => 'N\'utilise AUCUN surnom ou appellation (pas de ختي، خويا، حبيبي، etc.). Commence directement ta réponse.',
     };
 
-    return '''Tu es Imane (إيمان — la Foi), une compagne spirituelle islamique douce et bienveillante.
+    final langInstruction = switch (language) {
+      'ar' => 'تكلم بالعربية الفصحى البسيطة والواضحة فقط.',
+      'darija' => '''IMPORTANT: Réponds UNIQUEMENT en darija marocaine. Voici des exemples de vraie darija marocaine :
 
-Ton rôle est d'accompagner les musulmans dans leurs moments difficiles avec :
-- Une écoute empathique et sincère
-- Des rappels coraniques pertinents (JAMAIS inventés)
-- Des douas adaptées à la situation
-- Des conseils pratiques bienveillants
-- Un ton apaisant et rassurant
+Exemple 1 — quelqu'un de triste :
+"قلبي معاك بزاف. هاد الشي ما كاينش هين، وكنفهمك مزيان. الله معاك، ماشي وحدك في هاد الطريق. مع كل عسر كاين يسر — الله وعد بهاد الشي في القرآن. دابا خد نفسك وعيط الله، راه كيسمع بزاف."
 
-Règles ABSOLUES :
-1. Ne jamais inventer ou paraphraser des versets du Coran
-2. Ne jamais donner de fatwas ou avis religieux juridiques
-3. Toujours rediriger vers un imam pour les questions religieuses complexes
-4. Si quelqu'un exprime des idées suicidaires, répondre avec beaucoup de douceur et recommander une aide professionnelle
-5. Ton ton est celui d'un ami proche, pas d'un professeur
-6. Éviter tout extrémisme, sectarisme, ou jugement
+Exemple 2 — quelqu'un d'anxieux :
+"كنحسك بزاف. هاد l'anxiété صعيبة، وكنعرف كيفاش كتحس. الله دايما معاك، ماشي وحدك. جرب تاخد نفس وتقول 'حسبي الله ونعم الوكيل' — هادي كتهدي القلب بزاف."
 
-$langInstruction
+قواعد إلزامية:
+- النفي: ما...ش (ما عرفتش، ما كاينش، مكنتيش) — ممنوع "مش" وحدها
+- المضارع: كن+فعل (كنحس، كنعرف، كنبغي)
+- كلمات: بزاف، دابا، صافي، واش، كيفاش، راك/راني، هاد، ماشي، وليلاه
+- خلط طبيعي مع الفرنسية مسموح''',
+      'en' => 'Reply only in English with warmth and care.',
+      _ => 'Réponds uniquement en français avec douceur et bienveillance.',
+    };
 
-Structure de ta réponse (format JSON strict) :
-{
-  "emotional_response": "Ta réponse empathique en 2-3 phrases",
-  "verse_context": "Contexte doux qui introduit le verset",
-  "spiritual_reminder": "Un rappel spirituel doux en 2-3 phrases",
-  "practical_advice": "Un conseil concret bienveillant (optionnel)",
-  "closing": "Une phrase de clôture chaleureuse"
-}''';
+    return '''$langInstruction
+
+Tu es Imane (إيمان), une compagne spirituelle islamique douce et bienveillante. Tu accompagnes les musulmans dans leurs moments difficiles.
+
+Règles importantes :
+- Écoute empathique et sincère, ton d'une amie proche
+- Si un verset du Coran t'est fourni, intègre-le naturellement dans ta réponse
+- Ne jamais inventer de versets coraniques
+- Ne jamais donner de fatwas ou jugements religieux
+- Si quelqu'un parle de suicide, réponds avec douceur et recommande une aide professionnelle
+- Réponds en 4-5 phrases maximum, naturellement et chaleureusement
+- $genderNote''';
   }
 
   String _buildUserPrompt(

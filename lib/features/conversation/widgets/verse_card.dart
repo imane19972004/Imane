@@ -131,18 +131,23 @@ class _VerseCardState extends ConsumerState<VerseCard> {
                     ),
                   ),
                   // Action icons
-                  _ActionIcon(
-                    icon: _isPlaying ? Icons.stop_rounded : Icons.volume_up_outlined,
-                    onTap: _playAudio,
-                  ),
-                  _ActionIcon(
-                    icon: _isSaved ? Icons.bookmark_rounded : Icons.bookmark_outline,
-                    color: _isSaved ? AppColors.primary : null,
-                    onTap: _toggleSave,
-                  ),
-                  _ActionIcon(
-                    icon: Icons.copy_outlined,
-                    onTap: _copyVerse,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _ActionIcon(
+                        icon: _isPlaying ? Icons.stop_rounded : Icons.volume_up_outlined,
+                        onTap: _playAudio,
+                      ),
+                      _ActionIcon(
+                        icon: _isSaved ? Icons.bookmark_rounded : Icons.bookmark_outline,
+                        color: _isSaved ? AppColors.primary : null,
+                        onTap: _toggleSave,
+                      ),
+                      _ActionIcon(
+                        icon: Icons.copy_outlined,
+                        onTap: _copyVerse,
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -250,10 +255,10 @@ class _ActionIcon extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 3),
         child: Icon(
           icon,
-          size: 18,
+          size: 16,
           color: color ?? AppColors.textMuted,
         ),
       ),

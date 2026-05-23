@@ -28,7 +28,7 @@ dependencies:
 
   # Local storage
   shared_preferences: ^2.2.3
-  flutter_secure_storage: ^9.0.0
+  flutter_secure_storage: ^10.2.0
   hive_flutter: ^1.1.0
 
   # UI Components
@@ -42,7 +42,7 @@ dependencies:
   # Voice
   speech_to_text: ^6.6.2
   flutter_tts: ^4.0.2
-  record: ^5.1.2
+  record: ^6.2.0
   audioplayers: ^6.0.0
 
   # Permissions
@@ -53,11 +53,11 @@ dependencies:
   timezone: ^0.9.4
 
   # Utils
-  intl: ^0.19.0
+  intl: ^0.20.0
   uuid: ^4.4.0
   timeago: ^3.7.0
   url_launcher: ^6.3.0
-  share_plus: ^9.0.0
+  share_plus: ^12.0.2
   connectivity_plus: ^6.0.3
   package_info_plus: ^8.0.2
 

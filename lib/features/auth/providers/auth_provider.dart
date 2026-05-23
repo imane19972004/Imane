@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState, AuthStatus;
 import '../../../core/models/user_profile.dart';
 import '../../../core/services/supabase_service.dart';
 
@@ -83,6 +83,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String email,
     required String password,
     String? displayName,
+    Gender gender = Gender.unspecified,
   }) async {
     state = const AuthState(status: AuthStatus.loading);
     try {
@@ -90,6 +91,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         email: email,
         password: password,
         displayName: displayName,
+        gender: gender,
       );
       return true;
     } catch (e) {

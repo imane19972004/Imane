@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/models/message.dart';
+import '../../../core/models/user_profile.dart';
 import '../../../core/services/ai_service.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../auth/providers/auth_provider.dart';
 
 // ─── State ─────────────────────────────────────────────────────────────────
 
@@ -48,6 +50,7 @@ class ConversationNotifier extends StateNotifier<ConversationState> {
   final AiService _aiService;
   final SupabaseService _supabaseService;
   final String _conversationId;
+  final Gender _gender;
 
   static const _crisisKeywords = [
     'abandonner', 'abandon', 'plus envie', 'en finir', 'mourir',
@@ -59,9 +62,11 @@ class ConversationNotifier extends StateNotifier<ConversationState> {
     required AiService aiService,
     required SupabaseService supabaseService,
     required String conversationId,
+    Gender gender = Gender.unspecified,
   })  : _aiService = aiService,
         _supabaseService = supabaseService,
         _conversationId = conversationId,
+        _gender = gender,
         super(ConversationState(conversationId: conversationId)) {
     _loadHistory();
   }
@@ -103,6 +108,7 @@ class ConversationNotifier extends StateNotifier<ConversationState> {
         userMessage: userText,
         conversationId: _conversationId,
         history: state.messages,
+        gender: _gender,
       );
 
       // Parse AI response
@@ -174,9 +180,11 @@ final conversationIdProvider = StateProvider<String>((ref) => const Uuid().v4())
 final conversationProvider =
     StateNotifierProvider<ConversationNotifier, ConversationState>((ref) {
   final conversationId = ref.watch(conversationIdProvider);
+  final profile = ref.watch(currentUserProfileProvider);
   return ConversationNotifier(
     aiService: ref.read(aiServiceProvider),
     supabaseService: ref.read(supabaseServiceProvider),
     conversationId: conversationId,
+    gender: profile?.gender ?? Gender.unspecified,
   );
 });

@@ -183,28 +183,28 @@ class QuranService {
   String _getDuaForContext(EmotionType emotion) {
     return switch (emotion) {
       EmotionType.anxious =>
-        'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ\nAllāhumma innī a'ūdhu bika min al-hammi wal-ḥazan\n"Ô Allah, je cherche refuge en Toi contre l\'inquiétude et la tristesse."',
+        "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ\nAllahumma inni a'udhu bika min al-hammi wal-hazan\n\"Ô Allah, je cherche refuge en Toi contre l'inquiétude et la tristesse.\"",
       EmotionType.sad =>
-        'لَا إِلَهَ إِلَّا اللهُ الْعَظِيمُ الْحَلِيمُ\nLā ilāha illā allāhu al-'aẓīmu al-ḥalīm\n"Il n\'y a de divinité qu\'Allah, le Grand, le Doux."',
+        "لَا إِلَهَ إِلَّا اللهُ الْعَظِيمُ الْحَلِيمُ\nLa ilaha illa allahu al-'azimu al-halim\n\"Il n'y a de divinité qu'Allah, le Grand, le Doux.\"",
       EmotionType.lost =>
-        'اللَّهُمَّ اهْدِنِي وَسَدِّدْنِي\nAllāhumma ihdinī wa saddidnī\n"Ô Allah, guide-moi et dirige-moi."',
+        "اللَّهُمَّ اهْدِنِي وَسَدِّدْنِي\nAllahumma ihdini wa saddidni\n\"Ô Allah, guide-moi et dirige-moi.\"",
       EmotionType.grateful =>
-        'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ\nAl-ḥamdu lillāhi rabbi l-'ālamīn\n"Toute louange appartient à Allah, Seigneur de l\'univers."',
+        "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ\nAl-hamdu lillahi rabbi l-'alamin\n\"Toute louange appartient à Allah, Seigneur de l'univers.\"",
       EmotionType.lonely =>
-        'حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ\nḤasbunā allāhu wa ni'ma l-wakīl\n"Allah nous suffit, Il est le meilleur Garant."',
+        "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ\nHasbuna allahu wa ni'ma l-wakil\n\"Allah nous suffit, Il est le meilleur Garant.\"",
       _ =>
-        'اللَّهُمَّ آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً\n"Ô Allah, accorde-nous le bien en ce monde et le bien dans l\'au-delà."',
+        "اللَّهُمَّ آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً\n\"Ô Allah, accorde-nous le bien en ce monde et le bien dans l'au-delà.\"",
     };
   }
 
   static const Map<int, String> _surahNames = {
-    1: 'Al-Fatiha', 2: 'Al-Baqara', 3: 'Āl 'Imrān', 4: 'An-Nisa',
-    6: 'Al-An'am', 7: 'Al-A\'raf', 8: 'Al-Anfal', 9: 'At-Tawba',
-    10: 'Yunus', 11: 'Hud', 12: 'Yusuf', 13: 'Ar-Ra\'d',
+    1: 'Al-Fatiha', 2: 'Al-Baqara', 3: 'Al-Imran', 4: 'An-Nisa',
+    6: 'Al-Anam', 7: 'Al-Araf', 8: 'Al-Anfal', 9: 'At-Tawba',
+    10: 'Yunus', 11: 'Hud', 12: 'Yusuf', 13: 'Ar-Rad',
     14: 'Ibrahim', 15: 'Al-Hijr', 17: 'Al-Isra', 20: 'Ta-Ha',
-    26: 'Ash-Shu\'ara', 29: 'Al-'Ankabut', 31: 'Luqman', 39: 'Az-Zumar',
+    26: 'Ash-Shuara', 29: 'Al-Ankabut', 31: 'Luqman', 39: 'Az-Zumar',
     41: 'Fussilat', 50: 'Qaf', 51: 'Adh-Dhariyat', 55: 'Ar-Rahman',
     58: 'Al-Mujadila', 65: 'At-Talaq', 94: 'Al-Inshirah',
-    96: 'Al-'Alaq', 112: 'Al-Ikhlas',
+    96: 'Al-Alaq', 112: 'Al-Ikhlas',
   };
 }

@@ -53,7 +53,7 @@ class AppTheme {
           ),
           titleTextStyle: AppTypography.titleLarge.copyWith(color: AppColors.textPrimary),
         ),
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           color: AppColors.card,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -172,7 +172,7 @@ class AppTheme {
           ),
           titleTextStyle: AppTypography.titleLarge.copyWith(color: AppColors.textPrimaryDark),
         ),
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           color: AppColors.cardDark,
           elevation: 0,
           shape: RoundedRectangleBorder(

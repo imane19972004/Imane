@@ -64,28 +64,28 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Future<void> _startVoiceInput() async {
     final voice = ref.read(voiceServiceProvider);
-    final hasPermission = await voice.requestMicPermission();
-    if (!hasPermission) return;
-
     setState(() => _isListening = true);
-
     await voice.startListening(
-      onResult: (text) {
-        if (mounted) _textController.text = text;
-      },
-      onDone: () {
-        if (mounted) {
-          setState(() => _isListening = false);
-          _sendMessage(isVoice: true);
-        }
-      },
+      onResult: (text) {},
+      onDone: () {},
     );
   }
 
   Future<void> _stopVoiceInput() async {
     final voice = ref.read(voiceServiceProvider);
-    await voice.stopListening();
     setState(() => _isListening = false);
+    await voice.stopListening(
+      onResult: (text) {
+        if (mounted && text.isNotEmpty) {
+          _textController.text = text;
+        }
+      },
+      onDone: () {
+        if (mounted && _textController.text.isNotEmpty) {
+          _sendMessage(isVoice: true);
+        }
+      },
+    );
   }
 
   @override
@@ -224,7 +224,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               _SuggestionChip(
                 text: 'قلبي مخنوق',
                 isArabic: true,
-                onTap: () => _textController.text = 'قلبي مخنوق ومش عارف كيف نتصرف',
+                onTap: () => _textController.text = 'قلبي مخنوق وما عرفتش كيفاش نتصرف',
               ),
               _SuggestionChip(
                 text: 'J\'ai du mal à prier...',

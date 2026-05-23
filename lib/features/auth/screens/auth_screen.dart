@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
+import '../../../core/models/user_profile.dart';
 import '../providers/auth_provider.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
@@ -22,6 +23,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool _isSignUp = false;
   bool _obscurePassword = true;
   bool _isLoading = false;
+  Gender _selectedGender = Gender.unspecified;
 
   @override
   void dispose() {
@@ -44,6 +46,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         email: _emailCtrl.text.trim(),
         password: _passwordCtrl.text,
         displayName: _nameCtrl.text.trim(),
+        gender: _selectedGender,
       );
     } else {
       success = await notifier.signIn(
@@ -129,6 +132,31 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             icon: Icons.person_outline,
                             validator: (v) =>
                                 v!.isEmpty ? 'Entre ton prénom' : null,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Tu es...',
+                            style: AppTypography.labelLarge.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              _GenderButton(
+                                label: 'Femme',
+                                icon: '♀️',
+                                selected: _selectedGender == Gender.female,
+                                onTap: () => setState(() => _selectedGender = Gender.female),
+                              ),
+                              const SizedBox(width: 8),
+                              _GenderButton(
+                                label: 'Homme',
+                                icon: '♂️',
+                                selected: _selectedGender == Gender.male,
+                                onTap: () => setState(() => _selectedGender = Gender.male),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 16),
                         ],
@@ -282,6 +310,55 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _GenderButton extends StatelessWidget {
+  final String label;
+  final String icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _GenderButton({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primarySurface : Colors.grey.shade100,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? AppColors.primary : Colors.grey.shade300,
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(icon, style: const TextStyle(fontSize: 24)),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: AppTypography.labelLarge.copyWith(
+                  color: selected ? AppColors.primary : AppColors.textSecondary,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

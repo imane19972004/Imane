@@ -2,6 +2,8 @@ enum PreferredLanguage { fr, ar, en, darija }
 
 enum AppLanguage { fr, ar, en }
 
+enum Gender { male, female, unspecified }
+
 class UserProfile {
   final String id;
   final String? email;
@@ -17,6 +19,7 @@ class UserProfile {
   final int totalConversations;
   final DateTime createdAt;
   final DateTime? lastActiveAt;
+  final Gender gender;
 
   const UserProfile({
     required this.id,
@@ -33,9 +36,10 @@ class UserProfile {
     this.totalConversations = 0,
     required this.createdAt,
     this.lastActiveAt,
+    this.gender = Gender.unspecified,
   });
 
-  String get firstName => displayName?.split(' ').first ?? 'Sœur';
+  String get firstName => displayName?.split(' ').first ?? (gender == Gender.female ? 'Sœur' : 'Frère');
 
   UserProfile copyWith({
     String? displayName,
@@ -49,6 +53,7 @@ class UserProfile {
     int? streak,
     int? totalConversations,
     DateTime? lastActiveAt,
+    Gender? gender,
   }) {
     return UserProfile(
       id: id,
@@ -65,6 +70,7 @@ class UserProfile {
       totalConversations: totalConversations ?? this.totalConversations,
       createdAt: createdAt,
       lastActiveAt: lastActiveAt ?? this.lastActiveAt,
+      gender: gender ?? this.gender,
     );
   }
 
@@ -83,6 +89,7 @@ class UserProfile {
         'total_conversations': totalConversations,
         'created_at': createdAt.toIso8601String(),
         'last_active_at': lastActiveAt?.toIso8601String(),
+        'gender': gender.name,
       };
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
@@ -108,5 +115,9 @@ class UserProfile {
         lastActiveAt: json['last_active_at'] != null
             ? DateTime.parse(json['last_active_at'])
             : null,
+        gender: Gender.values.firstWhere(
+          (g) => g.name == json['gender'],
+          orElse: () => Gender.unspecified,
+        ),
       );
 }

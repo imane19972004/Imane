@@ -109,7 +109,7 @@ class MessageBubble extends StatelessWidget {
                       ],
 
                       // Message text
-                      Text(
+                      SelectableText(
                         message.content,
                         style: AppTypography.bodyMedium.copyWith(
                           color: isUser ? Colors.white : AppColors.textPrimary,
@@ -125,9 +125,12 @@ class MessageBubble extends StatelessWidget {
 
           // Verse card (assistant messages only)
           if (!isUser && message.verse != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 40, top: 4),
-              child: VerseCard(verse: message.verse!),
+            SizedBox(
+              width: double.infinity,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 40, top: 4),
+                child: VerseCard(verse: message.verse!),
+              ),
             ),
 
           // Emotion indicator (assistant messages)

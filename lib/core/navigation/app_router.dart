@@ -66,34 +66,34 @@ class _MainShellState extends State<_MainShell> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _NavItem(
+                Expanded(child: _NavItem(
                   icon: Icons.chat_bubble_outline_rounded,
                   activeIcon: Icons.chat_bubble_rounded,
                   label: 'Imane',
                   isActive: _currentIndex == 0,
                   onTap: () => _navigate(0),
-                ),
-                _NavItem(
+                )),
+                Expanded(child: _NavItem(
                   icon: Icons.book_outlined,
                   activeIcon: Icons.book_rounded,
                   label: 'Journal',
                   isActive: _currentIndex == 1,
                   onTap: () => _navigate(1),
-                ),
-                _NavItem(
+                )),
+                Expanded(child: _NavItem(
                   icon: Icons.bookmark_outline_rounded,
                   activeIcon: Icons.bookmark_rounded,
                   label: 'Versets',
                   isActive: _currentIndex == 2,
                   onTap: () => _navigate(2),
-                ),
-                _NavItem(
+                )),
+                Expanded(child: _NavItem(
                   icon: Icons.person_outline_rounded,
                   activeIcon: Icons.person_rounded,
                   label: 'Profil',
                   isActive: _currentIndex == 3,
                   onTap: () => _navigate(3),
-                ),
+                )),
               ],
             ),
           ),

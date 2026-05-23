@@ -23,11 +23,12 @@ class SupabaseService {
     required String email,
     required String password,
     String? displayName,
+    Gender gender = Gender.unspecified,
   }) async {
     final response = await _client.auth.signUp(
       email: email,
       password: password,
-      data: {'display_name': displayName},
+      data: {'display_name': displayName, 'gender': gender.name},
     );
     return response;
   }
