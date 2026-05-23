@@ -1,3 +1,5 @@
+// ignore: avoid_web_libraries_in_flutter
+import 'dart:html' as html;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -7,7 +9,6 @@ import '../../../core/constants/app_typography.dart';
 import '../../../core/models/message.dart';
 import '../../../core/models/journal_entry.dart';
 import '../../../core/services/supabase_service.dart';
-import '../../../core/services/voice_service.dart';
 
 class VerseCard extends ConsumerStatefulWidget {
   final VerseResponse verse;
@@ -27,11 +28,19 @@ class _VerseCardState extends ConsumerState<VerseCard> {
   bool _expanded = false;
   bool _isSaved = false;
   bool _isPlaying = false;
+  html.AudioElement? _audio;
 
   @override
   void initState() {
     super.initState();
     _checkIfSaved();
+  }
+
+  @override
+  void dispose() {
+    _audio?.pause();
+    _audio = null;
+    super.dispose();
   }
 
   Future<void> _checkIfSaved() async {
@@ -68,16 +77,29 @@ class _VerseCardState extends ConsumerState<VerseCard> {
     }
   }
 
-  Future<void> _playAudio() async {
-    final voice = ref.read(voiceServiceProvider);
+  void _playAudio() {
+    final url = widget.verse.recitationUrl;
+    if (url == null) return;
+
     if (_isPlaying) {
-      await voice.stopSpeaking();
+      _audio?.pause();
+      _audio = null;
       setState(() => _isPlaying = false);
-    } else {
-      setState(() => _isPlaying = true);
-      await voice.speakVerse(widget.verse.arabicText);
-      if (mounted) setState(() => _isPlaying = false);
+      return;
     }
+
+    debugPrint('🎵 Playing: $url  [${widget.verse.surahNumber}:${widget.verse.verseNumber}]');
+
+    _audio?.pause();
+    _audio = html.AudioElement(url);
+    _audio!.onEnded.listen((_) {
+      if (mounted) setState(() => _isPlaying = false);
+    });
+    _audio!.onError.listen((_) {
+      if (mounted) setState(() => _isPlaying = false);
+    });
+    _audio!.play();
+    setState(() => _isPlaying = true);
   }
 
   void _copyVerse() {

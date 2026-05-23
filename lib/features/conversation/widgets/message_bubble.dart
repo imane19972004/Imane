@@ -1,3 +1,5 @@
+// ignore: avoid_web_libraries_in_flutter
+import 'dart:html' as html;
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../core/constants/app_colors.dart';
@@ -125,11 +127,14 @@ class MessageBubble extends StatelessWidget {
 
           // Verse card (assistant messages only)
           if (!isUser && message.verse != null)
-            SizedBox(
-              width: double.infinity,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 40, top: 4),
-                child: VerseCard(verse: message.verse!),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(width: 40),
+                  Expanded(child: VerseCard(verse: message.verse!)),
+                ],
               ),
             ),
 
@@ -140,19 +145,31 @@ class MessageBubble extends StatelessWidget {
               child: _EmotionChip(emotion: message.detectedEmotion!),
             ),
 
-          // Timestamp
+          // Timestamp + bouton écoute
           Padding(
             padding: EdgeInsets.only(
               top: 4,
               left: isUser ? 0 : 40,
               right: isUser ? 4 : 0,
             ),
-            child: Text(
-              _formatTime(message.createdAt),
-              style: AppTypography.bodySmall.copyWith(
-                color: AppColors.textMuted,
-                fontSize: 10,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _formatTime(message.createdAt),
+                  style: AppTypography.bodySmall.copyWith(
+                    color: AppColors.textMuted,
+                    fontSize: 10,
+                  ),
+                ),
+                if (!isUser) ...[
+                  const SizedBox(width: 8),
+                  _SpeakButton(
+                    text: message.content,
+                    language: message.originalLanguage ?? 'fr',
+                  ),
+                ],
+              ],
             ),
           ),
         ],
@@ -171,6 +188,67 @@ class MessageBubble extends StatelessWidget {
     final h = dt.hour.toString().padLeft(2, '0');
     final m = dt.minute.toString().padLeft(2, '0');
     return '$h:$m';
+  }
+}
+
+class _SpeakButton extends StatefulWidget {
+  final String text;
+  final String language;
+
+  const _SpeakButton({required this.text, required this.language});
+
+  @override
+  State<_SpeakButton> createState() => _SpeakButtonState();
+}
+
+class _SpeakButtonState extends State<_SpeakButton> {
+  bool _isSpeaking = false;
+
+  @override
+  void dispose() {
+    if (_isSpeaking) html.window.speechSynthesis.cancel();
+    super.dispose();
+  }
+
+  void _toggle() {
+    final synth = html.window.speechSynthesis;
+
+    if (_isSpeaking) {
+      synth.cancel();
+      setState(() => _isSpeaking = false);
+      return;
+    }
+
+    final utterance = html.SpeechSynthesisUtterance(widget.text);
+    utterance.lang = switch (widget.language) {
+      'ar' => 'ar-SA',
+      'darija' => 'fr-FR',
+      'en' => 'en-US',
+      _ => 'fr-FR',
+    };
+    utterance.rate = 0.85;
+
+    utterance.onEnd.listen((_) {
+      if (mounted) setState(() => _isSpeaking = false);
+    });
+    utterance.onError.listen((_) {
+      if (mounted) setState(() => _isSpeaking = false);
+    });
+
+    synth.speak(utterance);
+    setState(() => _isSpeaking = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: _toggle,
+      child: Icon(
+        _isSpeaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined,
+        size: 14,
+        color: _isSpeaking ? AppColors.primary : AppColors.textMuted,
+      ),
+    );
   }
 }
 

@@ -1,3 +1,5 @@
+// ignore: avoid_web_libraries_in_flutter
+import 'dart:html' as html;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -6,7 +8,6 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/models/journal_entry.dart';
 import '../../../core/services/supabase_service.dart';
-import '../../../core/services/voice_service.dart';
 
 class FavoritesScreen extends ConsumerStatefulWidget {
   const FavoritesScreen({super.key});
@@ -117,17 +118,40 @@ class _FavoriteCard extends ConsumerStatefulWidget {
 
 class _FavoriteCardState extends ConsumerState<_FavoriteCard> {
   bool _isPlaying = false;
+  html.AudioElement? _audio;
 
-  Future<void> _playAudio() async {
-    final voice = ref.read(voiceServiceProvider);
+  @override
+  void dispose() {
+    _audio?.pause();
+    _audio = null;
+    super.dispose();
+  }
+
+  static String _recitationUrl(int surah, int ayah) {
+    final s = surah.toString().padLeft(3, '0');
+    final a = ayah.toString().padLeft(3, '0');
+    return 'https://everyayah.com/data/Alafasy_128kbps/$s$a.mp3';
+  }
+
+  void _playAudio() {
     if (_isPlaying) {
-      await voice.stopSpeaking();
+      _audio?.pause();
+      _audio = null;
       setState(() => _isPlaying = false);
-    } else {
-      setState(() => _isPlaying = true);
-      await voice.speakVerse(widget.verse.arabicText);
-      if (mounted) setState(() => _isPlaying = false);
+      return;
     }
+
+    final url = _recitationUrl(widget.verse.surahNumber, widget.verse.verseNumber);
+    _audio?.pause();
+    _audio = html.AudioElement(url);
+    _audio!.onEnded.listen((_) {
+      if (mounted) setState(() => _isPlaying = false);
+    });
+    _audio!.onError.listen((_) {
+      if (mounted) setState(() => _isPlaying = false);
+    });
+    _audio!.play();
+    setState(() => _isPlaying = true);
   }
 
   @override

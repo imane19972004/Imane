@@ -36,8 +36,8 @@ class AiService {
     // 1. Détecte la langue et l'émotion
     final detection = await _detectLanguageAndEmotion(userMessage);
 
-    // 2. Cherche un verset pertinent via l'API Quran
-    final verseData = await _quranService.findRelevantVerse(
+    // 2. Cherche un verset pertinent (base de données locale)
+    final verseData = _quranService.findRelevantVerse(
       emotion: detection.emotion,
       topic: detection.topic,
       language: detection.language,
@@ -110,29 +110,55 @@ class AiService {
     final lower = text.toLowerCase();
 
     final anxietyKeywords = [
-      'anxieux', 'anxieuse', 'angoisse', 'peur', 'inquiet', 'stressé', 'stress',
-      'khayf', 'خايف', 'خايفة', 'قلق', 'worried', 'scared', 'afraid',
+      'anxieux', 'anxieuse', 'angoisse', 'peur', 'inquiet', 'inquiète',
+      'stressé', 'stressée', 'stress', 'paniq', 'terrifié', 'terreur',
+      'khayf', 'khaifa', 'خايف', 'خايفة', 'قلق', 'قلقان', 'قلقانة',
+      'worried', 'scared', 'afraid', 'nervous', 'anxiety',
+      'khawf', 'galaq', 'mkhawwaf', 'mkhawwfa',
     ];
     final sadKeywords = [
-      'triste', 'tristesse', 'pleure', 'déprimé', 'douleur', 'souffre',
-      'حزين', 'حزينة', 'sad', 'cry', 'pain', 'mkhnoq', 'مخنوق',
+      'triste', 'tristesse', 'pleure', 'pleuré', 'larmes', 'déprimé', 'déprimée',
+      'dépression', 'douleur', 'souffre', 'souffrance', 'mal', 'malheureux',
+      'malheureuse', 'dévasté', 'brisé', 'blessé', 'cœur brisé',
+      'حزين', 'حزينة', 'مكسور', 'مكسورة', 'مخنوق', 'مخنوقة', 'قلبي',
+      'sad', 'cry', 'crying', 'pain', 'hurt', 'broken', 'heartbroken',
+      'mkhnoq', 'mkhnoqa', 'hzen', 'hzina', 'bgha ybki', 'kanbki',
     ];
     final lostKeywords = [
-      'perdu', 'perdue', 'égaré', 'chemin', 'sais plus', 'comprends plus',
-      'ضايع', 'ضايعة', 'lost', 'confused', 'khassara',
+      'perdu', 'perdue', 'égaré', 'égarée', 'chemin', 'sais plus', 'comprends plus',
+      'confus', 'confuse', 'déboussolé', 'direction', 'sens de la vie',
+      'ضايع', 'ضايعة', 'تايه', 'تايها',
+      'lost', 'confused', 'don\'t know', 'no direction',
+      'dayea', 'tayeh', 'ma3rafsh', 'ma3raftsh',
     ];
     final gratefulKeywords = [
-      'merci', 'alhamdulillah', 'الحمد لله', 'grateful', 'thankful', 'béni',
+      'merci', 'reconnaissant', 'reconnaissante', 'béni', 'bénie',
+      'chance', 'chanceux', 'chanceuse', 'bien', 'heureux', 'heureuse',
+      'joie', 'content', 'contente', 'bonheur', 'alhamdulillah', 'hamdulillah',
+      'الحمد لله', 'الحمدلله', 'شاكر', 'شاكرة', 'نعمة',
+      'grateful', 'thankful', 'blessed', 'happy', 'joy',
+      'mzyan', 'mezyan', 'zwina', 'zwine', '7amdullah',
     ];
     final hopefulKeywords = [
-      'espoir', 'espère', 'inshallah', 'إن شاء الله', 'hope', 'better',
+      'espoir', 'espère', 'espérer', 'confiance', 'futur', 'demain',
+      'améliorer', 'mieux', 'aller mieux', 'positif', 'positive',
+      'inshallah', 'inch\'allah', 'إن شاء الله', 'إنشاء الله', 'ربما',
+      'hope', 'hopeful', 'better', 'improve', 'will be fine',
+      'nchallah', 'inchallah', 'ykon mzyan',
     ];
     final angryKeywords = [
-      'colère', 'énervé', 'en colère', 'فusse', 'angry', 'mad', 'frustrated',
-      'mdrass', 'غضبان',
+      'colère', 'énervé', 'énervée', 'en colère', 'furieux', 'furieuse',
+      'rage', 'agacé', 'agacée', 'frustré', 'frustrée', 'injustice',
+      'غضبان', 'غضبانة', 'معصب', 'معصبة', 'زعفان', 'زعفانة',
+      'angry', 'mad', 'furious', 'frustrated', 'irritated',
+      'mdrass', '3asban', '3asbana', 'za3fan',
     ];
     final lonelyKeywords = [
-      'seul', 'seule', 'solitude', 'isolated', 'alone', 'wahdani', 'وحداني',
+      'seul', 'seule', 'solitude', 'isolé', 'isolée', 'abandon', 'abandonné',
+      'personne', 'incompris', 'incomprise', 'pas compris',
+      'وحداني', 'وحدي', 'مفيش حد', 'ما عندي حتى حد',
+      'lonely', 'alone', 'isolated', 'nobody',
+      'wa7dani', 'wa7dania', 'bwa7di', 'ma3andich',
     ];
 
     if (anxietyKeywords.any((k) => lower.contains(k))) return EmotionType.anxious;
@@ -148,14 +174,31 @@ class AiService {
 
   String _detectTopic(String text) {
     final lower = text.toLowerCase();
-    if (lower.contains('étude') || lower.contains('exam') || lower.contains('école')) return 'study';
-    if (lower.contains('famille') || lower.contains('mère') || lower.contains('père') || lower.contains('parent')) return 'family';
-    if (lower.contains('travail') || lower.contains('emploi') || lower.contains('argent') || lower.contains('rizq')) return 'rizq';
-    if (lower.contains('prie') || lower.contains('prière') || lower.contains('salat') || lower.contains('صلاة')) return 'prayer';
-    if (lower.contains('mariage') || lower.contains('conjoint') || lower.contains('époux')) return 'marriage';
-    if (lower.contains('avenir') || lower.contains('futur') || lower.contains('demain')) return 'future';
-    if (lower.contains('maladie') || lower.contains('santé') || lower.contains('malade')) return 'health';
-    if (lower.contains('mort') || lower.contains('décès') || lower.contains('deuil')) return 'grief';
+    if (lower.contains('étude') || lower.contains('exam') || lower.contains('école') ||
+        lower.contains('bac') || lower.contains('université') || lower.contains('cours') ||
+        lower.contains('dars') || lower.contains('imtihan') || lower.contains('مدرسة') ||
+        lower.contains('امتحان') || lower.contains('دراسة')) return 'study';
+    if (lower.contains('famille') || lower.contains('mère') || lower.contains('père') ||
+        lower.contains('parent') || lower.contains('frère') || lower.contains('sœur') ||
+        lower.contains('mama') || lower.contains('baba') || lower.contains('والدين') ||
+        lower.contains('عيلة') || lower.contains('أم') || lower.contains('أب')) return 'family';
+    if (lower.contains('travail') || lower.contains('emploi') || lower.contains('argent') ||
+        lower.contains('rizq') || lower.contains('salaire') || lower.contains('chômage') ||
+        lower.contains('job') || lower.contains('رزق') || lower.contains('فلوس') ||
+        lower.contains('خدمة') || lower.contains('شغل')) return 'rizq';
+    if (lower.contains('prière') || lower.contains('prier') || lower.contains('salat') ||
+        lower.contains('صلاة') || lower.contains('allah') || lower.contains('الله') ||
+        lower.contains('dieu') || lower.contains('foi') || lower.contains('islam') ||
+        lower.contains('salat') || lower.contains('صلي') || lower.contains('ربي')) return 'prayer';
+    if (lower.contains('mariage') || lower.contains('mari') || lower.contains('femme') ||
+        lower.contains('conjoint') || lower.contains('époux') || lower.contains('zawaj') ||
+        lower.contains('زواج') || lower.contains('راجل') || lower.contains('مرا')) return 'marriage';
+    if (lower.contains('maladie') || lower.contains('santé') || lower.contains('malade') ||
+        lower.contains('médecin') || lower.contains('hopital') || lower.contains('douleur') ||
+        lower.contains('مريض') || lower.contains('مرض') || lower.contains('الصحة')) return 'health';
+    if (lower.contains('mort') || lower.contains('décès') || lower.contains('deuil') ||
+        lower.contains('perdu quelqu') || lower.contains('mourir') ||
+        lower.contains('وفاة') || lower.contains('مات') || lower.contains('مصيبة')) return 'grief';
     return 'general';
   }
 

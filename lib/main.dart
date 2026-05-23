@@ -55,8 +55,11 @@ class _AppInitializerState extends ConsumerState<_AppInitializer> {
   }
 
   Future<void> _initServices() async {
-    // Initialize voice service
-    await ref.read(voiceServiceProvider).initialize();
+    try {
+      await ref.read(voiceServiceProvider).initialize();
+    } catch (_) {
+      // TTS non disponible sur ce navigateur — ignoré
+    }
   }
 
   @override
