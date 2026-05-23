@@ -91,11 +91,14 @@ class _VerseCardState extends ConsumerState<VerseCard> {
     debugPrint('🎵 Playing: $url  [${widget.verse.surahNumber}:${widget.verse.verseNumber}]');
 
     _audio?.pause();
-    _audio = html.AudioElement(url);
+    _audio = html.AudioElement()
+      ..src = url
+      ..load();
     _audio!.onEnded.listen((_) {
       if (mounted) setState(() => _isPlaying = false);
     });
     _audio!.onError.listen((_) {
+      debugPrint('❌ Audio error code=${_audio?.error?.code} msg=${_audio?.error?.message}');
       if (mounted) setState(() => _isPlaying = false);
     });
     _audio!.play();
@@ -140,12 +143,14 @@ class _VerseCardState extends ConsumerState<VerseCard> {
                 children: [
                   const Text(
                     '📖',
-                    style: TextStyle(fontSize: 16),
+                    style: TextStyle(fontSize: 13),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       widget.verse.reference,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.labelSmall.copyWith(
                         color: AppColors.emerald,
                         letterSpacing: 0.5,
@@ -277,10 +282,10 @@ class _ActionIcon extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 2),
         child: Icon(
           icon,
-          size: 16,
+          size: 14,
           color: color ?? AppColors.textMuted,
         ),
       ),

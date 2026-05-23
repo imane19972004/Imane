@@ -97,11 +97,19 @@ class AiService {
     }
 
     final lowerText = text.toLowerCase();
+    final words = lowerText.split(RegExp(r'[\s,\.!?;:]+'));
+
     final darijaLatinWords = ['bghit', 'zwina', 'machi', 'bzzaf', 'walo', 'khoya', 'safi', 'daba'];
     if (darijaLatinWords.any((w) => lowerText.contains(w))) return 'darija';
 
     final frenchMatch = frenchWords.where((w) => lowerText.contains(w)).length;
     if (frenchMatch >= 2) return 'fr';
+
+    // English detection — check for unambiguous English words
+    final englishWords = ['i', 'the', 'is', 'am', 'are', 'you', 'my', 'we', 'feel',
+                          'help', 'sad', 'happy', 'afraid', 'lost', 'need', 'want', 'have'];
+    final englishMatch = englishWords.where((w) => words.contains(w)).length;
+    if (englishMatch >= 2) return 'en';
 
     return 'fr'; // default
   }
@@ -249,20 +257,15 @@ class AiService {
 
     final langInstruction = switch (language) {
       'ar' => 'تكلم بالعربية الفصحى البسيطة والواضحة فقط.',
-      'darija' => '''IMPORTANT: Réponds UNIQUEMENT en darija marocaine. Voici des exemples de vraie darija marocaine :
+      'darija' => '''أجب بالدارجة المغربية فقط (الدارجة المكتوبة بالحروف العربية).
 
-Exemple 1 — quelqu'un de triste :
-"قلبي معاك بزاف. هاد الشي ما كاينش هين، وكنفهمك مزيان. الله معاك، ماشي وحدك في هاد الطريق. مع كل عسر كاين يسر — الله وعد بهاد الشي في القرآن. دابا خد نفسك وعيط الله، راه كيسمع بزاف."
-
-Exemple 2 — quelqu'un d'anxieux :
-"كنحسك بزاف. هاد l'anxiété صعيبة، وكنعرف كيفاش كتحس. الله دايما معاك، ماشي وحدك. جرب تاخد نفس وتقول 'حسبي الله ونعم الوكيل' — هادي كتهدي القلب بزاف."
-
-قواعد إلزامية:
-- النفي: ما...ش (ما عرفتش، ما كاينش، مكنتيش) — ممنوع "مش" وحدها
+قواعد الدارجة المغربية:
+- النفي: ما...ش (ما عرفتش، ما كاينش، مكنتيش)
 - المضارع: كن+فعل (كنحس، كنعرف، كنبغي)
-- كلمات: بزاف، دابا، صافي، واش، كيفاش، راك/راني، هاد، ماشي، وليلاه
-- خلط طبيعي مع الفرنسية مسموح''',
-      'en' => 'Reply only in English with warmth and care.',
+- كلمات أساسية: بزاف، دابا، صافي، واش، كيفاش، راك/راني، هاد، ماشي، مزيان، والله، إن شاء الله
+- خلط طبيعي مع الفرنسية مسموح (مثل: هاد la situation صعيبة)
+- 4-5 جمل فقط، بأسلوب صديقة حقيقية قريبة من القلب''',
+      'en' => 'IMPORTANT: You MUST reply in English only. Do not use French at all. Reply with warmth and care, like a close friend.',
       _ => 'Réponds uniquement en français avec douceur et bienveillance.',
     };
 
@@ -296,6 +299,13 @@ Utilise ce verset dans ta réponse de façon douce et naturelle.
 '''
         : '';
 
+    final closing = switch (detection.language) {
+      'en' => 'Reply in English only, with gentleness and empathy.',
+      'ar' => 'أجب بالعربية فقط، بلطف وتعاطف.',
+      'darija' => 'جاوب بالدارجة المغربية فقط، بلطف وتعاطف.',
+      _ => 'Réponds en français uniquement, avec beaucoup de douceur et d\'empathie.',
+    };
+
     return '''Message de l'utilisateur: "$userMessage"
 
 Émotion détectée: ${detection.emotion.name}
@@ -304,7 +314,7 @@ Langue: ${detection.language}
 
 $verseContext
 
-Réponds avec beaucoup de douceur et d'empathie.''';
+$closing''';
   }
 
   String _generateFallbackResponse(MessageDetection detection, VerseResponse? verse) {

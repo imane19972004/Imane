@@ -125,6 +125,35 @@ class MessageBubble extends StatelessWidget {
             ],
           ),
 
+          // Timestamp + TTS button — directly under the bubble, before verse card
+          Padding(
+            padding: EdgeInsets.only(
+              top: 4,
+              left: isUser ? 0 : 40,
+              right: isUser ? 4 : 0,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _formatTime(message.createdAt),
+                  style: AppTypography.bodySmall.copyWith(
+                    color: AppColors.textMuted,
+                    fontSize: 10,
+                  ),
+                ),
+                // TTS for French and English only
+                if (!isUser && _supportsVoice(message.originalLanguage)) ...[
+                  const SizedBox(width: 8),
+                  _SpeakButton(
+                    text: message.content,
+                    language: message.originalLanguage ?? 'fr',
+                  ),
+                ],
+              ],
+            ),
+          ),
+
           // Verse card (assistant messages only)
           if (!isUser && message.verse != null)
             Padding(
@@ -144,34 +173,6 @@ class MessageBubble extends StatelessWidget {
               padding: const EdgeInsets.only(left: 40, top: 4),
               child: _EmotionChip(emotion: message.detectedEmotion!),
             ),
-
-          // Timestamp + bouton écoute
-          Padding(
-            padding: EdgeInsets.only(
-              top: 4,
-              left: isUser ? 0 : 40,
-              right: isUser ? 4 : 0,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _formatTime(message.createdAt),
-                  style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.textMuted,
-                    fontSize: 10,
-                  ),
-                ),
-                if (!isUser) ...[
-                  const SizedBox(width: 8),
-                  _SpeakButton(
-                    text: message.content,
-                    language: message.originalLanguage ?? 'fr',
-                  ),
-                ],
-              ],
-            ),
-          ),
         ],
       ),
     )
@@ -188,6 +189,10 @@ class MessageBubble extends StatelessWidget {
     final h = dt.hour.toString().padLeft(2, '0');
     final m = dt.minute.toString().padLeft(2, '0');
     return '$h:$m';
+  }
+
+  static bool _supportsVoice(String? lang) {
+    return lang == 'fr' || lang == 'en' || lang == null;
   }
 }
 
@@ -206,12 +211,13 @@ class _SpeakButtonState extends State<_SpeakButton> {
 
   @override
   void dispose() {
-    if (_isSpeaking) html.window.speechSynthesis.cancel();
+    if (_isSpeaking) html.window.speechSynthesis?.cancel();
     super.dispose();
   }
 
   void _toggle() {
     final synth = html.window.speechSynthesis;
+    if (synth == null) return;
 
     if (_isSpeaking) {
       synth.cancel();
@@ -219,24 +225,67 @@ class _SpeakButtonState extends State<_SpeakButton> {
       return;
     }
 
-    final utterance = html.SpeechSynthesisUtterance(widget.text);
-    utterance.lang = switch (widget.language) {
-      'ar' => 'ar-SA',
-      'darija' => 'fr-FR',
-      'en' => 'en-US',
-      _ => 'fr-FR',
-    };
+    synth.cancel();
+    _doSpeak(synth);
+  }
+
+  // Remove Arabic script characters — French TTS voice can't pronounce them
+  // and triggers a SpeechSynthesisErrorEvent. Quranic audio is in the verse card.
+  static String _cleanForTts(String text) {
+    // Removes Arabic script so French TTS voice doesn't error on it.
+    // Uses codeUnitAt to build the regex pattern safely without Unicode literals.
+    final arabicChars = RegExp(
+      '[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]+',
+    );
+    return text
+        .replaceAll(arabicChars, '')
+        .replaceAll(RegExp(r'\s{2,}'), ' ')
+        .trim();
+  }
+
+  void _doSpeak(html.SpeechSynthesis synth) {
+    final cleaned = _cleanForTts(widget.text);
+    if (cleaned.isEmpty) return;
+
+    final isEnglish = widget.language == 'en';
+    final targetPrefix = isEnglish ? 'en' : 'fr';
+    final fallbackLang = isEnglish ? 'en-US' : 'fr-FR';
+
+    // Explicit voice selection — without this Chrome may use its default (English) voice
+    final voices = synth.getVoices();
+    html.SpeechSynthesisVoice? pick;
+
+    for (final v in voices) {
+      if ((v.lang ?? '').startsWith(targetPrefix) && (v.name ?? '').contains('Google')) {
+        pick = v;
+        break;
+      }
+    }
+    if (pick == null) {
+      for (final v in voices) {
+        if ((v.lang ?? '').startsWith(targetPrefix)) {
+          pick = v;
+          break;
+        }
+      }
+    }
+
+    final utterance = html.SpeechSynthesisUtterance(cleaned);
+    utterance.lang = pick?.lang ?? fallbackLang;
+    if (pick != null) utterance.voice = pick;
     utterance.rate = 0.85;
+    utterance.volume = 1.0;
 
     utterance.onEnd.listen((_) {
       if (mounted) setState(() => _isSpeaking = false);
     });
-    utterance.onError.listen((_) {
+    utterance.onError.listen((event) {
+      debugPrint('❌ TTS error: $event');
       if (mounted) setState(() => _isSpeaking = false);
     });
 
     synth.speak(utterance);
-    setState(() => _isSpeaking = true);
+    if (mounted) setState(() => _isSpeaking = true);
   }
 
   @override
