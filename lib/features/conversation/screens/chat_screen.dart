@@ -20,6 +20,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _scrollController = ScrollController();
   final _focusNode = FocusNode();
   bool _isListening = false;
+  bool _voiceSent = false;
+  String _voiceLocale = 'fr-FR';
+
+  static const _locales = ['fr-FR', 'ar-MA', 'en-US'];
+  static const _localeFlags = {'fr-FR': '🇫🇷', 'ar-MA': '🇲🇦', 'en-US': '🇺🇸'};
+
+  void _cycleLocale() {
+    if (_isListening) return;
+    final idx = _locales.indexOf(_voiceLocale);
+    setState(() => _voiceLocale = _locales[(idx + 1) % _locales.length]);
+  }
 
   @override
   void dispose() {
@@ -64,10 +75,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Future<void> _startVoiceInput() async {
     final voice = ref.read(voiceServiceProvider);
+    _voiceSent = false;
     setState(() => _isListening = true);
     await voice.startListening(
-      onResult: (text) {},
-      onDone: () {},
+      localeId: _voiceLocale,
+      onResult: (text) {
+        if (mounted && text.isNotEmpty) {
+          setState(() => _textController.text = text);
+        }
+      },
+      onDone: () {
+        if (mounted && !_voiceSent) {
+          _voiceSent = true;
+          setState(() => _isListening = false);
+          if (_textController.text.isNotEmpty) {
+            _sendMessage(isVoice: true);
+          }
+        }
+      },
     );
   }
 
@@ -81,8 +106,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         }
       },
       onDone: () {
-        if (mounted && _textController.text.isNotEmpty) {
-          _sendMessage(isVoice: true);
+        if (mounted && !_voiceSent) {
+          _voiceSent = true;
+          if (_textController.text.isNotEmpty) {
+            _sendMessage(isVoice: true);
+          }
         }
       },
     );
@@ -355,7 +383,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               .animate(target: _isListening ? 1 : 0)
               .scale(end: const Offset(1.1, 1.1), duration: 300.ms),
 
-          const SizedBox(width: 12),
+          const SizedBox(width: 6),
+
+          // Language toggle
+          GestureDetector(
+            onTap: _cycleLocale,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Text(
+                _localeFlags[_voiceLocale] ?? '🇫🇷',
+                style: const TextStyle(fontSize: 16),
+              ),
+            ),
+          ),
+
+          const SizedBox(width: 6),
 
           // Text input
           Expanded(

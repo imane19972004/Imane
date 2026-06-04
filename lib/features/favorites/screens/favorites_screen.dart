@@ -1,9 +1,11 @@
 // ignore: avoid_web_libraries_in_flutter
+import 'dart:convert';
 import 'dart:html' as html;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/models/journal_entry.dart';
@@ -27,19 +29,28 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
   }
 
   Future<void> _load() async {
-    final supabase = ref.read(supabaseServiceProvider);
-    if (!supabase.isAuthenticated) {
-      setState(() => _isLoading = false);
-      return;
+    final allFavs = <FavoriteVerse>[];
+
+    // Charge depuis SharedPreferences (local)
+    final prefs = await SharedPreferences.getInstance();
+    final rawList = prefs.getStringList('local_favs_json') ?? [];
+    for (final s in rawList) {
+      try { allFavs.add(FavoriteVerse.fromJson(jsonDecode(s))); } catch (_) {}
     }
 
-    final favs = await supabase.getFavoriteVerses();
-    if (mounted) {
-      setState(() {
-        _favorites = favs;
-        _isLoading = false;
-      });
+    // Charge aussi depuis Supabase si connecté
+    final supabase = ref.read(supabaseServiceProvider);
+    if (supabase.isAuthenticated) {
+      try {
+        final supFavs = await supabase.getFavoriteVerses();
+        // Ajoute ceux qui ne sont pas déjà locaux
+        for (final f in supFavs) {
+          if (!allFavs.any((l) => l.id == f.id)) allFavs.add(f);
+        }
+      } catch (_) {}
     }
+
+    if (mounted) setState(() { _favorites = allFavs; _isLoading = false; });
   }
 
   @override
@@ -68,9 +79,18 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                   itemBuilder: (ctx, i) => _FavoriteCard(
                     verse: _favorites[i],
                     onRemove: () async {
-                      await ref
-                          .read(supabaseServiceProvider)
-                          .removeFavoriteVerse(_favorites[i].id);
+                      // Supprime localement
+                      final prefs = await SharedPreferences.getInstance();
+                      final raw = prefs.getStringList('local_favs_json') ?? [];
+                      final updated = raw.where((s) {
+                        try { return jsonDecode(s)['id'] != _favorites[i].id; } catch (_) { return true; }
+                      }).toList();
+                      await prefs.setStringList('local_favs_json', updated);
+                      // Supprime Supabase si connecté
+                      final supabase = ref.read(supabaseServiceProvider);
+                      if (supabase.isAuthenticated) {
+                        try { await supabase.removeFavoriteVerse(_favorites[i].id); } catch (_) {}
+                      }
                       _load();
                     },
                   )

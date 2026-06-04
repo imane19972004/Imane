@@ -112,7 +112,7 @@ class ConversationNotifier extends StateNotifier<ConversationState> {
       );
 
       // Parse AI response
-      final parsedContent = _parseAiResponse(response.content);
+      final (parsedContent, translations) = _parseAiResponse(response.content);
 
       final assistantMsg = SakeenaMessage(
         conversationId: _conversationId,
@@ -121,6 +121,7 @@ class ConversationNotifier extends StateNotifier<ConversationState> {
         detectedEmotion: response.detectedEmotion,
         originalLanguage: response.detectedLanguage,
         verse: response.verse,
+        translations: translations,
       );
 
       state = state.copyWith(
@@ -141,24 +142,47 @@ class ConversationNotifier extends StateNotifier<ConversationState> {
     }
   }
 
-  String _parseAiResponse(String raw) {
+  (String, Map<String, String>?) _parseAiResponse(String raw) {
+    // Nettoie les balises markdown ```json ... ```
+    final cleaned = raw
+        .replaceAll(RegExp(r'```json\s*'), '')
+        .replaceAll(RegExp(r'```\s*'), '')
+        .trim();
+
     try {
-      // Try to extract JSON if wrapped in markdown
-      final jsonMatch = RegExp(r'\{[\s\S]*\}').firstMatch(raw);
+      final jsonMatch = RegExp(r'\{[\s\S]*\}').firstMatch(cleaned);
       if (jsonMatch != null) {
         final json = jsonDecode(jsonMatch.group(0)!);
-        final parts = <String>[];
 
-        if (json['emotional_response'] != null) parts.add(json['emotional_response']);
-        if (json['verse_context'] != null) parts.add('\n${json['verse_context']}');
-        if (json['spiritual_reminder'] != null) parts.add('\n${json['spiritual_reminder']}');
-        if (json['practical_advice'] != null) parts.add('\n${json['practical_advice']}');
-        if (json['closing'] != null) parts.add('\n${json['closing']}');
+        // Format Groq : {message, fr, darija, ar, en}
+        if (json['message'] != null) {
+          final content = (json['message'] as String).trim();
+          final translations = <String, String>{};
+          for (final lang in ['fr', 'darija', 'ar', 'en']) {
+            if (json[lang] != null) {
+              translations[lang] = (json[lang] as String).trim();
+            }
+          }
+          return (content, translations.isNotEmpty ? translations : null);
+        }
 
-        return parts.join('');
+        // Format fallback : {emotional_response, translations}
+        if (json['emotional_response'] != null) {
+          final content = (json['emotional_response'] as String).trim();
+          Map<String, String>? translations;
+          if (json['translations'] is Map) {
+            translations = Map<String, String>.from(
+              (json['translations'] as Map).map((k, v) => MapEntry(k.toString(), v.toString().trim())),
+            );
+          }
+          return (content, translations);
+        }
       }
     } catch (_) {}
-    return raw;
+
+    // Si le parsing échoue : retourne le texte brut sans JSON
+    final withoutJson = cleaned.replaceAll(RegExp(r'\{[\s\S]*\}'), '').trim();
+    return (withoutJson.isNotEmpty ? withoutJson : cleaned, null);
   }
 
   bool _detectCrisis(String text) {

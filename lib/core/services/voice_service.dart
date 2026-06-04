@@ -1,59 +1,67 @@
-import 'dart:convert';
-import 'dart:typed_data';
-import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:http/http.dart' as http;
-import 'package:record/record.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 final voiceServiceProvider = Provider<VoiceService>((ref) => VoiceService());
 
 class VoiceService {
-  final AudioRecorder _recorder = AudioRecorder();
+  final SpeechToText _speech = SpeechToText();
   final FlutterTts _tts = FlutterTts();
-  final Dio _dio = Dio();
-
-  static const String _whisperUrl =
-      'https://cajztspepgxqavasgqbp.supabase.co/functions/v1/whisper-transcribe';
-  static const String _supabaseAnonKey =
-      String.fromEnvironment('SUPABASE_ANON_KEY');
 
   bool _isListening = false;
   bool _speaking = false;
+  bool _speechAvailable = false;
 
   bool get isListening => _isListening;
 
   Future<void> initialize() async {
+    _speechAvailable = await _speech.initialize(
+      onError: (error) => debugPrint('STT error: $error'),
+      onStatus: (status) => debugPrint('STT status: $status'),
+    );
+
     await _tts.setLanguage('fr-FR');
     await _tts.setSpeechRate(0.8);
     await _tts.setVolume(1.0);
     await _tts.setPitch(1.0);
   }
 
-  // ─── Whisper STT ───────────────────────────────────────────────────────────
+  // ─── Speech to Text (Web Speech API — multilingual) ───────────────────────
 
   Future<void> startListening({
     required void Function(String text) onResult,
     required void Function() onDone,
-    String language = 'fr-FR',
+    String localeId = 'fr-FR',
   }) async {
     if (_isListening) return;
-
-    try {
-      _isListening = true;
-      await _recorder.start(
-        const RecordConfig(
-          encoder: AudioEncoder.opus,
-          sampleRate: 16000,
-          numChannels: 1,
-        ),
-        path: '',
-      );
-    } catch (e) {
-      _isListening = false;
-      debugPrint('Mic error: $e');
+    if (!_speechAvailable) {
+      _speechAvailable = await _speech.initialize();
     }
+    if (!_speechAvailable) {
+      debugPrint('STT not available on this device');
+      onDone();
+      return;
+    }
+
+    _isListening = true;
+
+    await _speech.listen(
+      onResult: (result) {
+        if (result.recognizedWords.isNotEmpty) {
+          onResult(result.recognizedWords);
+        }
+        if (result.finalResult) {
+          _isListening = false;
+          onDone();
+        }
+      },
+      localeId: localeId,  // passed from caller
+      listenFor: const Duration(seconds: 60),
+      pauseFor: const Duration(seconds: 5),
+      cancelOnError: false,
+      partialResults: true,
+    );
   }
 
   Future<void> stopListening({
@@ -62,62 +70,13 @@ class VoiceService {
   }) async {
     if (!_isListening) return;
     _isListening = false;
-
-    try {
-      final path = await _recorder.stop();
-
-      Uint8List? audioBytes;
-
-      if (path != null && path.isNotEmpty) {
-        // Web returns a blob URL, mobile returns a file path
-        if (kIsWeb || path.startsWith('blob:')) {
-          final response = await http.get(Uri.parse(path));
-          audioBytes = response.bodyBytes;
-        } else {
-          audioBytes = await _readFile(path);
-        }
-      }
-
-      if (audioBytes == null || audioBytes.isEmpty) {
-        onDone();
-        return;
-      }
-
-      final base64Audio = base64Encode(audioBytes);
-
-      final response = await _dio.post(
-        _whisperUrl,
-        options: Options(headers: {
-          'Authorization': 'Bearer $_supabaseAnonKey',
-          'Content-Type': 'application/json',
-        }),
-        data: jsonEncode({
-          'audioBase64': base64Audio,
-          'mimeType': 'audio/webm',
-        }),
-      );
-
-      final text = response.data['text'] as String? ?? '';
-      if (text.isNotEmpty) onResult(text);
-    } catch (e) {
-      debugPrint('Whisper error: $e');
-    } finally {
-      onDone();
-    }
-  }
-
-  Future<Uint8List?> _readFile(String path) async {
-    try {
-      final response = await http.get(Uri.parse('file://$path'));
-      return response.bodyBytes;
-    } catch (_) {
-      return null;
-    }
+    await _speech.stop();
+    onDone();
   }
 
   Future<void> cancelListening() async {
     _isListening = false;
-    await _recorder.cancel();
+    await _speech.cancel();
   }
 
   // ─── Text to Speech ────────────────────────────────────────────────────────
@@ -158,7 +117,7 @@ class VoiceService {
   Future<bool> get isSpeaking async => _speaking;
 
   void dispose() {
-    _recorder.cancel();
+    _speech.cancel();
     _tts.stop();
   }
 }

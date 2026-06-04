@@ -1,13 +1,16 @@
 // ignore: avoid_web_libraries_in_flutter
+import 'dart:convert';
 import 'dart:html' as html;
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import '../../../core/config.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/models/message.dart';
 import 'verse_card.dart';
 
-class MessageBubble extends StatelessWidget {
+class MessageBubble extends StatefulWidget {
   final SakeenaMessage message;
   final bool isLast;
 
@@ -18,8 +21,79 @@ class MessageBubble extends StatelessWidget {
   });
 
   @override
+  State<MessageBubble> createState() => _MessageBubbleState();
+}
+
+class _MessageBubbleState extends State<MessageBubble> {
+  String? _displayLang;
+  bool _isTranslating = false;
+  final Map<String, String> _cachedTranslations = {};
+
+  static const _langs = ['fr', 'darija', 'ar', 'en'];
+  static const _flags = {'fr': '🇫🇷', 'darija': '🇲🇦', 'ar': '🇸🇦', 'en': '🇬🇧'};
+
+  String get _displayText {
+    if (_displayLang == null) return widget.message.content;
+    return widget.message.translations?[_displayLang!]
+        ?? _cachedTranslations[_displayLang!]
+        ?? widget.message.content;
+  }
+
+  Future<void> _cycleTranslation() async {
+    final originalLang = widget.message.originalLanguage ?? 'fr';
+    final available = _langs.where((l) => l != originalLang).toList();
+
+    final currentIdx = _displayLang == null ? -1 : available.indexOf(_displayLang!);
+    if (currentIdx == available.length - 1) {
+      setState(() => _displayLang = null);
+      return;
+    }
+
+    final next = available[(currentIdx + 1) % available.length];
+
+    // Déjà en cache ou dans translations existantes
+    if ((widget.message.translations?[next] != null) || _cachedTranslations.containsKey(next)) {
+      setState(() => _displayLang = next);
+      return;
+    }
+
+    // Traduction via Groq
+    setState(() { _isTranslating = true; _displayLang = next; });
+    try {
+      final translated = await _translateWithGroq(widget.message.content, next);
+      _cachedTranslations[next] = translated;
+    } catch (_) {}
+    if (mounted) setState(() => _isTranslating = false);
+  }
+
+  Future<String> _translateWithGroq(String text, String targetLang) async {
+    const apiKey = AppConfig.groqApiKey;
+    const url = 'https://api.groq.com/openai/v1/chat/completions';
+    final langName = {'fr': 'français', 'darija': 'darija marocaine (alphabet arabe)', 'ar': 'arabe (فصحى)', 'en': 'English'}[targetLang] ?? targetLang;
+
+    final body = jsonEncode({
+      'model': 'llama-3.3-70b-versatile',
+      'messages': [
+        {'role': 'system', 'content': 'Tu es un traducteur. Traduis le texte suivant en $langName. Réponds UNIQUEMENT avec la traduction, rien d\'autre.'},
+        {'role': 'user', 'content': text},
+      ],
+      'max_tokens': 512,
+    });
+
+    final response = await http.post(
+      Uri.parse(url),
+      headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $apiKey'},
+      body: body,
+    );
+    final data = jsonDecode(response.body);
+    return data['choices'][0]['message']['content'] as String? ?? text;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final isUser = message.role == MessageRole.user;
+    final isUser = widget.message.role == MessageRole.user;
+
+    final msg = widget.message;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
@@ -33,7 +107,6 @@ class MessageBubble extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               if (!isUser) ...[
-                // Avatar Sakeena
                 Container(
                   width: 32,
                   height: 32,
@@ -55,7 +128,6 @@ class MessageBubble extends StatelessWidget {
                 ),
               ],
 
-              // Bubble
               Flexible(
                 child: Container(
                   constraints: BoxConstraints(
@@ -84,35 +156,24 @@ class MessageBubble extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Voice indicator
-                      if (message.isVoice) ...[
+                      if (msg.isVoice) ...[
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.mic,
-                              size: 12,
-                              color: isUser
-                                  ? Colors.white.withOpacity(0.7)
-                                  : AppColors.textMuted,
-                            ),
+                            Icon(Icons.mic, size: 12,
+                                color: isUser ? Colors.white.withOpacity(0.7) : AppColors.textMuted),
                             const SizedBox(width: 4),
-                            Text(
-                              'Message vocal',
-                              style: AppTypography.labelSmall.copyWith(
-                                color: isUser
-                                    ? Colors.white.withOpacity(0.7)
-                                    : AppColors.textMuted,
-                              ),
-                            ),
+                            Text('Message vocal',
+                                style: AppTypography.labelSmall.copyWith(
+                                  color: isUser ? Colors.white.withOpacity(0.7) : AppColors.textMuted,
+                                )),
                           ],
                         ),
                         const SizedBox(height: 4),
                       ],
 
-                      // Message text
                       SelectableText(
-                        message.content,
+                        _displayText,
                         style: AppTypography.bodyMedium.copyWith(
                           color: isUser ? Colors.white : AppColors.textPrimary,
                           height: 1.6,
@@ -125,7 +186,7 @@ class MessageBubble extends StatelessWidget {
             ],
           ),
 
-          // Timestamp + TTS button — directly under the bubble, before verse card
+          // Timestamp + TTS + translation toggle
           Padding(
             padding: EdgeInsets.only(
               top: 4,
@@ -136,42 +197,62 @@ class MessageBubble extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  _formatTime(message.createdAt),
+                  _formatTime(msg.createdAt),
                   style: AppTypography.bodySmall.copyWith(
                     color: AppColors.textMuted,
                     fontSize: 10,
                   ),
                 ),
-                // TTS for French and English only
-                if (!isUser && _supportsVoice(message.originalLanguage)) ...[
+                if (!isUser && _supportsVoice(msg.originalLanguage)) ...[
                   const SizedBox(width: 8),
                   _SpeakButton(
-                    text: message.content,
-                    language: message.originalLanguage ?? 'fr',
+                    text: _displayText,
+                    language: _displayLang ?? msg.originalLanguage ?? 'fr',
+                  ),
+                ],
+                // Bouton traduction (toujours visible sur les messages IA)
+                if (!isUser) ...[
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: _isTranslating ? null : _cycleTranslation,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: _displayLang != null ? AppColors.primarySurface : AppColors.card,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: _displayLang != null ? AppColors.primary : AppColors.border,
+                        ),
+                      ),
+                      child: _isTranslating
+                          ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5))
+                          : Text(
+                              _flags[_displayLang ?? msg.originalLanguage] ?? '🌐',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                    ),
                   ),
                 ],
               ],
             ),
           ),
 
-          // Verse card (assistant messages only)
-          if (!isUser && message.verse != null)
+          if (!isUser && msg.verse != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(width: 40),
-                  Expanded(child: VerseCard(verse: message.verse!)),
+                  Expanded(child: VerseCard(verse: msg.verse!)),
                 ],
               ),
             ),
 
-          // Emotion indicator (assistant messages)
-          if (!isUser && message.detectedEmotion != null)
+          if (!isUser && msg.detectedEmotion != null)
             Padding(
               padding: const EdgeInsets.only(left: 40, top: 4),
-              child: _EmotionChip(emotion: message.detectedEmotion!),
+              child: _EmotionChip(emotion: msg.detectedEmotion!),
             ),
         ],
       ),
@@ -191,9 +272,7 @@ class MessageBubble extends StatelessWidget {
     return '$h:$m';
   }
 
-  static bool _supportsVoice(String? lang) {
-    return lang == 'fr' || lang == 'en' || lang == null;
-  }
+  static bool _supportsVoice(String? lang) => true;
 }
 
 class _SpeakButton extends StatefulWidget {

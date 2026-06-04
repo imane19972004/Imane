@@ -24,6 +24,7 @@ class SakeenaMessage {
   final VerseResponse? verse;
   final DateTime createdAt;
   final bool isVoice;
+  final Map<String, String>? translations; // lang → texte
 
   SakeenaMessage({
     String? id,
@@ -35,6 +36,7 @@ class SakeenaMessage {
     this.verse,
     DateTime? createdAt,
     this.isVoice = false,
+    this.translations,
   })  : id = id ?? const Uuid().v4(),
         createdAt = createdAt ?? DateTime.now();
 
@@ -42,6 +44,7 @@ class SakeenaMessage {
     String? content,
     EmotionType? detectedEmotion,
     VerseResponse? verse,
+    Map<String, String>? translations,
   }) {
     return SakeenaMessage(
       id: id,
@@ -53,6 +56,7 @@ class SakeenaMessage {
       verse: verse ?? this.verse,
       createdAt: createdAt,
       isVoice: isVoice,
+      translations: translations ?? this.translations,
     );
   }
 

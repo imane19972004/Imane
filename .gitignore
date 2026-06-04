@@ -45,6 +45,7 @@ app.*.map.json
 
 # Environment secrets — NEVER commit these
 .env
+lib/core/config.dart
 .env.local
 *.keystore
 google-services.json

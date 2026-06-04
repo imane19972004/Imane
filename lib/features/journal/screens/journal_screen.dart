@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
@@ -26,19 +28,28 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
   }
 
   Future<void> _loadEntries() async {
-    final supabase = ref.read(supabaseServiceProvider);
-    if (!supabase.isAuthenticated) {
-      setState(() => _isLoading = false);
-      return;
+    final all = <JournalEntry>[];
+
+    // Local
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getStringList('local_journal') ?? [];
+    for (final s in raw) {
+      try { all.add(JournalEntry.fromJson(jsonDecode(s))); } catch (_) {}
     }
 
-    final entries = await supabase.getJournalEntries();
-    if (mounted) {
-      setState(() {
-        _entries = entries;
-        _isLoading = false;
-      });
+    // Supabase si connecté
+    final supabase = ref.read(supabaseServiceProvider);
+    if (supabase.isAuthenticated) {
+      try {
+        final sup = await supabase.getJournalEntries();
+        for (final e in sup) {
+          if (!all.any((l) => l.id == e.id)) all.add(e);
+        }
+      } catch (_) {}
     }
+
+    all.sort((a, b) => b.date.compareTo(a.date));
+    if (mounted) setState(() { _entries = all; _isLoading = false; });
   }
 
   void _openAddEntry() {
@@ -47,8 +58,16 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _AddEntrySheet(onSave: (entry) async {
+        // Sauvegarde locale
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getStringList('local_journal') ?? [];
+        raw.add(jsonEncode(entry.toJson()));
+        await prefs.setStringList('local_journal', raw);
+        // Supabase si connecté
         final supabase = ref.read(supabaseServiceProvider);
-        await supabase.saveJournalEntry(entry);
+        if (supabase.isAuthenticated) {
+          try { await supabase.saveJournalEntry(entry); } catch (_) {}
+        }
         _loadEntries();
       }),
     );

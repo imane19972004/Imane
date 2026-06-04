@@ -1,9 +1,11 @@
 // ignore: avoid_web_libraries_in_flutter
+import 'dart:convert';
 import 'dart:html' as html;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/models/message.dart';
@@ -43,28 +45,40 @@ class _VerseCardState extends ConsumerState<VerseCard> {
     super.dispose();
   }
 
+  String get _verseKey => '${widget.verse.surahNumber}:${widget.verse.verseNumber}';
+
   Future<void> _checkIfSaved() async {
+    final prefs = await SharedPreferences.getInstance();
+    final rawList = prefs.getStringList('local_favs_json') ?? [];
+    final savedLocally = rawList.any((s) {
+      try { return jsonDecode(s)['id'] == _verseKey; } catch (_) { return false; }
+    });
+    if (savedLocally) {
+      if (mounted) setState(() => _isSaved = true);
+      return;
+    }
     final supabase = ref.read(supabaseServiceProvider);
     if (!supabase.isAuthenticated) return;
-
-    final saved = await supabase.isVerseFavorited(
-      widget.verse.surahNumber,
-      widget.verse.verseNumber,
-    );
+    final saved = await supabase.isVerseFavorited(widget.verse.surahNumber, widget.verse.verseNumber);
     if (mounted) setState(() => _isSaved = saved);
   }
 
   Future<void> _toggleSave() async {
-    final supabase = ref.read(supabaseServiceProvider);
-    if (!supabase.isAuthenticated) return;
+    final prefs = await SharedPreferences.getInstance();
+    final rawList = prefs.getStringList('local_favs_json') ?? [];
 
     if (_isSaved) {
-      // Remove — simplified (would need verse ID)
+      // Supprime par id
+      final updated = rawList.where((s) {
+        try { return jsonDecode(s)['id'] != _verseKey; } catch (_) { return true; }
+      }).toList();
+      await prefs.setStringList('local_favs_json', updated);
       setState(() => _isSaved = false);
     } else {
+      // Sauvegarde le JSON complet localement
       final fav = FavoriteVerse(
-        id: '${widget.verse.surahNumber}_${widget.verse.verseNumber}',
-        userId: supabase.currentUser!.id,
+        id: _verseKey,
+        userId: 'local',
         arabicText: widget.verse.arabicText,
         translationFr: widget.verse.translationFr,
         surah: widget.verse.surah,
@@ -72,8 +86,28 @@ class _VerseCardState extends ConsumerState<VerseCard> {
         verseNumber: widget.verse.verseNumber,
         savedAt: DateTime.now(),
       );
-      await supabase.addFavoriteVerse(fav);
+      rawList.add(jsonEncode(fav.toJson()));
+      await prefs.setStringList('local_favs_json', rawList);
       setState(() => _isSaved = true);
+
+      // Sync Supabase si connecté
+      final supabase = ref.read(supabaseServiceProvider);
+      if (supabase.isAuthenticated) {
+        try {
+          await supabase.addFavoriteVerse(
+            FavoriteVerse(
+              id: _verseKey,
+              userId: supabase.currentUser!.id,
+              arabicText: fav.arabicText,
+              translationFr: fav.translationFr,
+              surah: fav.surah,
+              surahNumber: fav.surahNumber,
+              verseNumber: fav.verseNumber,
+              savedAt: fav.savedAt,
+            ),
+          );
+        } catch (_) {}
+      }
     }
   }
 
