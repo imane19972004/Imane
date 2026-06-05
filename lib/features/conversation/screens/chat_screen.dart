@@ -59,6 +59,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _sendMessage({bool isVoice = false}) async {
+    // Bloque si déjà en train de répondre
+    if (ref.read(conversationProvider).isLoading) return;
     final text = _textController.text.trim();
     if (text.isEmpty) return;
 
@@ -85,12 +87,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         }
       },
       onDone: () {
-        if (mounted && !_voiceSent) {
-          _voiceSent = true;
-          setState(() => _isListening = false);
-          if (_textController.text.isNotEmpty) {
-            _sendMessage(isVoice: true);
-          }
+        if (!mounted || _voiceSent) return;
+        _voiceSent = true;
+        final text = _textController.text.trim();
+        setState(() => _isListening = false);
+        if (text.isNotEmpty && !ref.read(conversationProvider).isLoading) {
+          _sendMessage(isVoice: true);
         }
       },
     );
@@ -99,18 +101,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Future<void> _stopVoiceInput() async {
     final voice = ref.read(voiceServiceProvider);
     setState(() => _isListening = false);
+    // Arrête le micro seulement — l'envoi se fait uniquement via _startVoiceInput
     await voice.stopListening(
-      onResult: (text) {
-        if (mounted && text.isNotEmpty) {
-          _textController.text = text;
-        }
-      },
+      onResult: (_) {},
       onDone: () {
-        if (mounted && !_voiceSent) {
+        if (mounted && !_voiceSent && _textController.text.isNotEmpty) {
           _voiceSent = true;
-          if (_textController.text.isNotEmpty) {
-            _sendMessage(isVoice: true);
-          }
+          _sendMessage(isVoice: true);
         }
       },
     );
@@ -120,9 +117,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Widget build(BuildContext context) {
     final conversationState = ref.watch(conversationProvider);
 
-    // Auto scroll on new messages
+    // Auto scroll sur nouveaux messages et streaming
     ref.listen(conversationProvider, (prev, next) {
-      if (prev?.messages.length != next.messages.length) {
+      if (prev?.messages.length != next.messages.length ||
+          (next.streamingText.isNotEmpty && prev?.streamingText != next.streamingText)) {
         _scrollToBottom();
       }
     });
@@ -137,7 +135,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
           // Messages
           Expanded(
-            child: conversationState.messages.isEmpty
+            child: conversationState.messages.isEmpty && conversationState.streamingText.isEmpty
                 ? _buildEmptyState()
                 : ListView.builder(
                     controller: _scrollController,
@@ -146,6 +144,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         (conversationState.isLoading ? 1 : 0),
                     itemBuilder: (ctx, i) {
                       if (i == conversationState.messages.length) {
+                        // Streaming en cours — affiche le texte en temps réel
+                        if (conversationState.streamingText.isNotEmpty) {
+                          return _buildStreamingBubble(conversationState.streamingText);
+                        }
                         return _buildTypingIndicator();
                       }
                       return MessageBubble(
@@ -335,6 +337,63 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       end: const Offset(1, 1),
                       duration: 600.ms,
                     ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStreamingBubble(String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Container(
+            width: 32, height: 32,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: AppColors.spiritualGradient,
+            ),
+            child: const Center(
+              child: Text('إ', style: TextStyle(fontFamily: 'Amiri', fontSize: 16, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Container(
+              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(20),
+                  topRight: Radius.circular(20),
+                  bottomRight: Radius.circular(20),
+                  bottomLeft: Radius.circular(4),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Flexible(
+                    child: Text(
+                      text,
+                      style: AppTypography.bodyMedium.copyWith(
+                        color: AppColors.textPrimary,
+                        height: 1.6,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Container(
+                    width: 2, height: 16,
+                    color: AppColors.primary,
+                  ).animate(onPlay: (c) => c.repeat()).fadeIn(duration: 500.ms).then().fadeOut(duration: 500.ms),
+                ],
               ),
             ),
           ),

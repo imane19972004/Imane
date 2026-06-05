@@ -16,6 +16,7 @@ class ConversationState {
   final String conversationId;
   final EmotionType? currentEmotion;
   final bool isInCrisis;
+  final String streamingText; // texte en cours de streaming
 
   const ConversationState({
     this.messages = const [],
@@ -24,6 +25,7 @@ class ConversationState {
     required this.conversationId,
     this.currentEmotion,
     this.isInCrisis = false,
+    this.streamingText = '',
   });
 
   ConversationState copyWith({
@@ -32,6 +34,7 @@ class ConversationState {
     String? error,
     EmotionType? currentEmotion,
     bool? isInCrisis,
+    String? streamingText,
   }) {
     return ConversationState(
       messages: messages ?? this.messages,
@@ -40,6 +43,7 @@ class ConversationState {
       conversationId: conversationId,
       currentEmotion: currentEmotion ?? this.currentEmotion,
       isInCrisis: isInCrisis ?? this.isInCrisis,
+      streamingText: streamingText ?? this.streamingText,
     );
   }
 }
@@ -57,6 +61,8 @@ class ConversationNotifier extends StateNotifier<ConversationState> {
     'suicide', 'me tuer', 'fin de tout', 'détruite', 'dépassée',
     'walo', 'maafi', 'خلاص', 'nbghich n3ich', 'je veux mourir',
   ];
+
+  bool _isSending = false; // verrou anti-double-envoi
 
   ConversationNotifier({
     required AiService aiService,
@@ -80,6 +86,8 @@ class ConversationNotifier extends StateNotifier<ConversationState> {
 
   Future<void> sendMessage(String userText, {bool isVoice = false}) async {
     if (userText.trim().isEmpty) return;
+    if (_isSending) return; // verrou — bloque tout double appel
+    _isSending = true;
 
     final isCrisis = _detectCrisis(userText);
 
@@ -104,41 +112,61 @@ class ConversationNotifier extends StateNotifier<ConversationState> {
     } catch (_) {}
 
     try {
-      final response = await _aiService.processUserMessage(
+      // Détecte langue/émotion/verset d'abord
+      final detection = await _aiService.detectOnly(userText);
+      final verseData = _aiService.findVerse(detection, userText);
+
+      // Lance le streaming
+      final buffer = StringBuffer();
+      state = state.copyWith(streamingText: '');
+
+      int tokenCount = 0;
+      await for (final token in _aiService.streamResponse(
         userMessage: userText,
-        conversationId: _conversationId,
+        detection: detection,
+        verseData: verseData,
         history: state.messages,
         gender: _gender,
-      );
+      )) {
+        buffer.write(token);
+        tokenCount++;
+        // Met à jour l'UI toutes les 3 tokens pour réduire les re-renders
+        if (tokenCount % 3 == 0) {
+          state = state.copyWith(streamingText: buffer.toString());
+        }
+      }
+      // Mise à jour finale
+      state = state.copyWith(streamingText: buffer.toString());
 
-      // Parse AI response
-      final (parsedContent, translations) = _parseAiResponse(response.content);
+      final fullText = buffer.toString();
+      final (parsedContent, translations) = _parseAiResponse(fullText);
 
       final assistantMsg = SakeenaMessage(
         conversationId: _conversationId,
         role: MessageRole.assistant,
-        content: parsedContent,
-        detectedEmotion: response.detectedEmotion,
-        originalLanguage: response.detectedLanguage,
-        verse: response.verse,
+        content: parsedContent.isNotEmpty ? parsedContent : fullText,
+        detectedEmotion: detection.emotion,
+        originalLanguage: detection.language,
+        verse: verseData,
         translations: translations,
       );
 
       state = state.copyWith(
         messages: [...state.messages, assistantMsg],
         isLoading: false,
-        currentEmotion: response.detectedEmotion,
+        streamingText: '',
+        currentEmotion: detection.emotion,
       );
 
-      // Save assistant message
-      try {
-        await _supabaseService.saveMessage(assistantMsg);
-      } catch (_) {}
+      try { await _supabaseService.saveMessage(assistantMsg); } catch (_) {}
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
+        streamingText: '',
         error: 'Une erreur est survenue. Vérifie ta connexion.',
       );
+    } finally {
+      _isSending = false; // libère le verrou dans tous les cas
     }
   }
 

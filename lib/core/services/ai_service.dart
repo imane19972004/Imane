@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import '../config.dart';
 import '../models/message.dart';
 import '../models/user_profile.dart';
@@ -288,6 +290,80 @@ class AiService {
       return _generateFallbackResponse(detection, verseData);
     } catch (e) {
       return _generateFallbackResponse(detection, verseData);
+    }
+  }
+
+  // ─── Helpers publics pour le streaming ────────────────────────────────────
+
+  Future<MessageDetection> detectOnly(String text) =>
+      _detectLanguageAndEmotion(text);
+
+  VerseResponse? findVerse(MessageDetection detection, String userMessage) =>
+      _quranService.findRelevantVerse(
+        emotion: detection.emotion,
+        topic: detection.topic,
+        language: detection.language,
+        userMessage: userMessage,
+      );
+
+  // ─── Streaming ─────────────────────────────────────────────────────────────
+
+  Stream<String> streamResponse({
+    required String userMessage,
+    required MessageDetection detection,
+    required VerseResponse? verseData,
+    required List<SakeenaMessage> history,
+    Gender gender = Gender.unspecified,
+  }) async* {
+    final systemPrompt = _buildSystemPrompt(detection.language, gender);
+    final userPrompt = _buildUserPrompt(userMessage, detection, verseData);
+
+    final messages = [
+      {'role': 'system', 'content': systemPrompt},
+      ...history.takeLast(6).map((m) => {
+        'role': m.role == MessageRole.user ? 'user' : 'assistant',
+        'content': m.content,
+      }),
+      {'role': 'user', 'content': userPrompt},
+    ];
+
+    try {
+      final request = http.Request('POST', Uri.parse(_groqUrl));
+      request.headers.addAll({
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $_groqApiKey',
+      });
+      request.body = jsonEncode({
+        'model': 'llama-3.3-70b-versatile',
+        'messages': messages,
+        'temperature': 0.75,
+        'max_tokens': 1024,
+        'stream': true,
+      });
+
+      final client = http.Client();
+      final response = await client.send(request);
+
+      final buffer = StringBuffer();
+      await for (final chunk in response.stream.transform(const Utf8Decoder())) {
+        for (final line in chunk.split('\n')) {
+          if (!line.startsWith('data: ')) continue;
+          final data = line.substring(6).trim();
+          if (data == '[DONE]') { client.close(); return; }
+          try {
+            final json = jsonDecode(data);
+            final token = json['choices']?[0]?['delta']?['content'] as String?;
+            if (token != null && token.isNotEmpty) {
+              buffer.write(token);
+              yield token;
+            }
+          } catch (_) {}
+        }
+      }
+      client.close();
+    } catch (_) {
+      // Fallback : réponse non-streamée
+      yield _generateFallbackResponse(detection, verseData);
     }
   }
 

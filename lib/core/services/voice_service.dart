@@ -46,20 +46,24 @@ class VoiceService {
 
     _isListening = true;
 
+    bool _doneFired = false; // garde anti-double
+
     await _speech.listen(
       onResult: (result) {
         if (result.recognizedWords.isNotEmpty) {
           onResult(result.recognizedWords);
         }
-        if (result.finalResult) {
+        if (result.finalResult && !_doneFired) {
+          _doneFired = true;
           _isListening = false;
+          _speech.cancel(); // arrête immédiatement le micro
           onDone();
         }
       },
-      localeId: localeId,  // passed from caller
-      listenFor: const Duration(seconds: 60),
-      pauseFor: const Duration(seconds: 5),
-      cancelOnError: false,
+      localeId: localeId,
+      listenFor: const Duration(seconds: 30),
+      pauseFor: const Duration(seconds: 3),
+      cancelOnError: true,
       partialResults: true,
     );
   }
