@@ -33,7 +33,7 @@ class AiService {
     List<SakeenaMessage> history = const [],
     Gender gender = Gender.unspecified,
   }) async {
-    // 1. Détecte la langue et l'émotion
+    // 1. Détecte la langue et l'émotion automatiquement
     final detection = await _detectLanguageAndEmotion(userMessage);
 
     // 2. Cherche un verset pertinent (base de données locale)

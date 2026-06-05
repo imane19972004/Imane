@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/journal_entry.dart';
 import '../../../core/services/supabase_service.dart';
 
@@ -58,16 +59,10 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Column(
-          children: [
-            Text('Mes Versets', style: AppTypography.titleLarge),
-            Text(
-              'آياتي المفضّلة',
-              style: AppTypography.arabicSmall.copyWith(color: AppColors.textMuted),
-              textDirection: TextDirection.rtl,
-            ),
-          ],
-        ),
+        title: Consumer(builder: (_, ref, __) {
+          final s = AppStrings.of(ref.watch(appLangProvider));
+          return Text(s.favTitle, style: AppTypography.titleLarge);
+        }),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -110,16 +105,20 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
               .animate()
               .scale(duration: 600.ms, curve: Curves.elasticOut),
           const SizedBox(height: 24),
-          Text('Aucun verset sauvegardé', style: AppTypography.headlineMedium),
-          const SizedBox(height: 12),
-          Text(
-            'Appuie sur 🔖 dans une conversation\npour sauvegarder un verset.',
-            style: AppTypography.bodyMedium.copyWith(
-              color: AppColors.textSecondary,
-              height: 1.7,
-            ),
-            textAlign: TextAlign.center,
-          ),
+          Consumer(builder: (_, ref, __) {
+            final s = AppStrings.of(ref.watch(appLangProvider));
+            return Column(
+              children: [
+                Text(s.favEmpty, style: AppTypography.headlineMedium),
+                const SizedBox(height: 12),
+                Text(
+                  s.favEmptyHint,
+                  style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary, height: 1.7),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            );
+          }),
         ],
       ).animate().fadeIn(),
     );

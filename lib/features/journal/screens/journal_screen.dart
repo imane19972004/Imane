@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/journal_entry.dart';
 import '../../../core/models/message.dart';
 import '../../../core/services/supabase_service.dart';
@@ -78,31 +79,20 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Column(
-          children: [
-            Text(
-              'Journal Spirituel',
-              style: AppTypography.titleLarge,
-            ),
-            Text(
-              'تأمّل يومي',
-              style: AppTypography.arabicSmall.copyWith(
-                color: AppColors.textMuted,
-              ),
-              textDirection: TextDirection.rtl,
-            ),
-          ],
-        ),
+        title: Consumer(builder: (_, ref, __) {
+          final s = AppStrings.of(ref.watch(appLangProvider));
+          return Text(s.journalTitle, style: AppTypography.titleLarge);
+        }),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openAddEntry,
-        backgroundColor: AppColors.primary,
-        icon: const Icon(Icons.edit_outlined, color: Colors.white),
-        label: Text(
-          'Aujourd\'hui',
-          style: AppTypography.labelLarge.copyWith(color: Colors.white),
-        ),
-      ),
+      floatingActionButton: Consumer(builder: (_, ref, __) {
+        final s = AppStrings.of(ref.watch(appLangProvider));
+        return FloatingActionButton.extended(
+          onPressed: _openAddEntry,
+          backgroundColor: AppColors.primary,
+          icon: const Icon(Icons.edit_outlined, color: Colors.white),
+          label: Text(s.journalToday, style: AppTypography.labelLarge.copyWith(color: Colors.white)),
+        );
+      }),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _entries.isEmpty
@@ -120,11 +110,10 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
               .animate()
               .scale(duration: 600.ms, curve: Curves.elasticOut),
           const SizedBox(height: 24),
-          Text(
-            'Commence ton journal spirituel',
-            style: AppTypography.headlineMedium,
-            textAlign: TextAlign.center,
-          ),
+          Consumer(builder: (_, ref, __) {
+            final s = AppStrings.of(ref.watch(appLangProvider));
+            return Text(s.journalEmpty, style: AppTypography.headlineMedium, textAlign: TextAlign.center);
+          }),
           const SizedBox(height: 12),
           Text(
             'Note chaque jour ton humeur, tes réflexions\net les versets qui t\'ont touché.',
